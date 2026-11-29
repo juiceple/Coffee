@@ -1,50 +1,62 @@
-import type { Brew } from './types';
-import { getSupabase } from './supabase';
+import type { Brew, FoodRecipe, ItemKind } from './types';
 
-/** 저장소 인터페이스. 지금은 localStorage만 쓰고, Supabase 구현은 준비만 해둠. */
-export interface BrewRepo {
-  list(): Promise<Brew[]>;
-  add(b: Brew): Promise<void>;
+/** 저장소 인터페이스. NEXT_PUBLIC_STORAGE=local(기본, 브라우저 localStorage) | api(서버 /api/items → Supabase, AI와 공유). */
+export interface Repo<T> {
+  list(): Promise<T[]>;
+  add(x: T): Promise<void>;
   remove(id: string): Promise<void>;
-  addMany(bs: Brew[]): Promise<void>;
+  addMany(xs: T[]): Promise<void>;
+}
+export const STORAGE_API = process.env.NEXT_PUBLIC_STORAGE === 'api';
+
+const TOKEN_KEY = 'hub.token';
+export const tokenStore = {
+  get(): string { try { return localStorage.getItem(TOKEN_KEY) ?? ''; } catch { return ''; } },
+  set(v: string) { try { localStorage.setItem(TOKEN_KEY, v); } catch {} },
+  clear() { try { localStorage.removeItem(TOKEN_KEY); } catch {} },
+};
+export const AUTH_EVENT = 'hub-auth';
+
+export async function api(path: string, init: RequestInit = {}) {
+  const res = await fetch(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${tokenStore.get()}`, 'Content-Type': 'application/json' } });
+  if (res.status === 401) { tokenStore.clear(); window.dispatchEvent(new Event(AUTH_EVENT)); throw new Error('unauthorized'); }
+  if (!res.ok) throw new Error(`요청 실패 (${res.status})`);
+  return res;
 }
 
-const KEY = 'brewlog.v1';
-const read = (): Brew[] => {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; }
-};
-const write = (v: Brew[]) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
+function localRepo<T extends { id: string }>(key: string): Repo<T> {
+  const read = (): T[] => { try { return JSON.parse(localStorage.getItem(key) ?? '[]'); } catch { return []; } };
+  const write = (v: T[]) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
+  return {
+    async list() { return read(); },
+    async add(x) { write([...read(), x]); },
+    async remove(id) { write(read().filter((x) => x.id !== id)); },
+    async addMany(xs) { write([...read(), ...xs]); },
+  };
+}
 
-const localRepo: BrewRepo = {
-  async list() { return read(); },
-  async add(b) { write([...read(), b]); },
-  async remove(id) { write(read().filter((x) => x.id !== id)); },
-  async addMany(bs) { write([...read(), ...bs]); },
-};
+function apiRepo<T extends { id: string }>(kind: ItemKind): Repo<T> {
+  // 서버는 요청당 500개까지만 받으므로 나눠서 보낸다 (큰 백업 가져오기가 잘리지 않도록)
+  const save = async (items: T[]) => {
+    for (let i = 0; i < items.length; i += 500)
+      await api('/api/items', { method: 'POST', body: JSON.stringify({ kind, items: items.slice(i, i + 500) }) });
+  };
+  return {
+    async list() { return (await api(`/api/items?kind=${kind}`)).json(); },
+    add: (x) => save([x]),
+    addMany: (xs) => save(xs),
+    async remove(id) { await api(`/api/items?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  };
+}
 
-// supabase/migrations/0001_brews.sql 의 brews 테이블 사용 (data 컬럼에 Brew JSON)
-const supabaseRepo: BrewRepo = {
-  async list() {
-    const { data, error } = await getSupabase().from('brews').select('data').order('created_at');
-    if (error) throw error;
-    return (data ?? []).map((r) => r.data as Brew);
-  },
-  async add(b) {
-    const { error } = await getSupabase().from('brews').insert({ id: b.id, data: b });
-    if (error) throw error;
-  },
-  async remove(id) {
-    const { error } = await getSupabase().from('brews').delete().eq('id', id);
-    if (error) throw error;
-  },
-  async addMany(bs) {
-    const { error } = await getSupabase().from('brews').upsert(bs.map((b) => ({ id: b.id, data: b })));
-    if (error) throw error;
-  },
-};
-
-// 기본은 local. NEXT_PUBLIC_STORAGE=supabase 일 때만 DB 사용.
-export const repo: BrewRepo = process.env.NEXT_PUBLIC_STORAGE === 'supabase' ? supabaseRepo : localRepo;
+const make = <T extends { id: string }>(kind: ItemKind, key: string) => (STORAGE_API ? apiRepo<T>(kind) : localRepo<T>(key));
+export const repo: Repo<Brew> = make<Brew>('brew', 'brewlog.v1');
+export const foodRepo: Repo<FoodRecipe> = make<FoodRecipe>('food', 'hub.food.v1');
+/** 음식 레시피는 수정이 필요하므로 add = upsert 로 동작시킨다 (local은 id 중복 제거). */
+export async function saveFood(r: FoodRecipe) {
+  if (STORAGE_API) return foodRepo.add(r);
+  await foodRepo.remove(r.id); return foodRepo.add(r);
+}
 
 export const DRAFT_KEY = 'brewlog.draft.v1';
 export const draft = {

@@ -165,3 +165,11 @@ td,th{border-bottom:1px solid var(--line);padding:8px 4px;text-align:left;vertic
 .anim{flex:1;min-height:0;display:flex}
 .anim>div{flex:1;min-height:0;width:100%}
 @media(max-width:380px){.timer{font-size:60px}.tnow .timer{font-size:42px}.nums{gap:6px}}
+
+/* 허브 홈 */
+.hub-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hub-card{display:flex;flex-direction:column;gap:6px;align-items:flex-start;color:inherit;text-decoration:none;margin:0;min-height:150px}
+.hub-card b{font-size:17px}
+.hub-ic{font-size:32px;line-height:1}
+.code{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;overflow-x:auto;white-space:pre}
+code{font-size:12px;background:var(--chip);padding:1px 5px;border-radius:6px}

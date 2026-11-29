@@ -4,6 +4,7 @@ import Radar from './Radar';
 import { Hints } from './TasteTab';
 import { fmt, tuneHints } from '@/lib/brew';
 import type { Brew } from '@/lib/types';
+import { STORAGE_API } from '@/lib/repo';
 
 type Props = {
   brews: Brew[]; onNew: () => void; onReuse: (b: Brew) => void; onDelete: (id: string) => Promise<void>;
@@ -83,7 +84,7 @@ export default function HistoryTab({ brews, onNew, onReuse, onDelete, onImport }
 
       <details className="card flat" style={{ marginTop: 16 }}>
         <summary>데이터 백업</summary><div className="dbody">
-        <p className="mute">지금은 이 기기 브라우저(localStorage)에만 저장돼요. 가끔 백업하세요.</p>
+        <p className="mute">{STORAGE_API ? '서버(Supabase)에 저장돼요. 이전 기기 기록은 백업 파일로 가져올 수 있어요.' : '지금은 이 기기 브라우저(localStorage)에만 저장돼요. 가끔 백업하세요.'}</p>
         <div className="row">
           <button className="btn" onClick={exportJson}>백업 내보내기</button>
           <label className="btn" style={{ margin: 0 }}>가져오기

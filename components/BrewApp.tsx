@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import BrewTab, { type Form } from './BrewTab';
 import TasteTab from './TasteTab';
@@ -50,7 +51,7 @@ export default function BrewApp() {
     <>
       <div className="top">
         <div className="top-in">
-          <h1>☕ My Brew Log</h1><small>ZP6 Special · 기록 {brews.length}개</small>
+          <h1><Link href="/" aria-label="허브로" style={{ color: 'inherit', textDecoration: 'none' }}>←</Link> ☕ My Brew Log</h1><small>ZP6 Special · 기록 {brews.length}개</small>
         </div>
         {tab === 'brew' && (
           <div className="flow" role="tablist" aria-label="추출 단계">
