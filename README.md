@@ -1,17 +1,30 @@
-# My Brew Log
+# 자취방 허브
 
-커피 추출 레시피 계획 + 시음 기록 (Next.js App Router + TypeScript, Supabase 연동 준비).
+커피 추출/시음 기록 + 음식 레시피를 모아두는 개인 허브. AI(MCP)로 레시피를 저장·검색할 수 있습니다.
+(Next.js App Router + TypeScript, Supabase)
 
 ```bash
 npm install
 npm run dev     # http://localhost:3000
 ```
 
-## 저장소
-기본값은 **localStorage**(DB 저장 안 함). 저장 로직은 `lib/repo.ts`의 `BrewRepo` 인터페이스 뒤에 있고,
-Supabase 구현도 들어 있지만 꺼져 있습니다.
+- `/` 허브 홈 · `/coffee` 커피 · `/food` 음식 레시피 · `/mcp` AI용 MCP 엔드포인트 · `/api/items` 사이트용 REST
 
-DB 저장을 켜려면:
-1. `supabase/migrations/0001_brews.sql` 적용 (RLS: 본인 행만 접근 → 로그인 필요)
-2. `.env.local`에 `NEXT_PUBLIC_STORAGE=supabase`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` 설정
-3. Supabase Auth 로그인 UI 추가 (아직 없음)
+## 저장 모드
+기본값은 **localStorage**(`NEXT_PUBLIC_STORAGE=local`): 이 기기 브라우저에만 저장되며 AI는 접근할 수 없습니다.
+
+## AI 연동 켜기
+1. Supabase에 `supabase/migrations/0002_hub_items.sql` 적용 (`hub_items` 테이블, RLS 켜짐·정책 없음 → 서버 키로만 접근)
+2. 환경변수 설정 (로컬은 `.env.local`, 배포는 호스팅 서비스의 환경변수):
+   `NEXT_PUBLIC_STORAGE=api`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `HUB_TOKEN`(16자 이상 비밀 문자열)
+3. 사이트에 처음 들어가면 `HUB_TOKEN` 입력창이 뜹니다. 기존 커피 기록은 기록 탭 → 백업 내보내기/가져오기로 옮기세요.
+4. AI 연결 (예: Claude Code):
+   ```bash
+   claude mcp add --transport http jachwi https://<내-사이트>/mcp --header "Authorization: Bearer <HUB_TOKEN>"
+   ```
+   헤더를 못 넣는 클라이언트는 `https://<내-사이트>/mcp?key=<HUB_TOKEN>` 도 됩니다(주소가 로그에 남을 수 있어 헤더 권장).
+
+제공 도구: `search_recipes`, `get_recipe`, `save_food_recipe`, `save_coffee_recipe`, `delete_recipe`
+
+> 보안: `SUPABASE_SERVICE_ROLE_KEY`는 서버에서만 쓰이며 브라우저로 나가지 않습니다. `HUB_TOKEN`이 없거나 16자 미만이면 모든 API/MCP 요청이 거부됩니다.
+> 주의: 사이트 UI는 토큰을 브라우저 localStorage에 저장하므로 개인 기기에서만 사용하세요.

@@ -1,2 +1,3 @@
-import BrewApp from '@/components/BrewApp';
-export default function Page() { return <BrewApp />; }
+import Gate from '@/components/Gate';
+import Hub from '@/components/Hub';
+export default function Page() { return <Gate><Hub /></Gate>; }

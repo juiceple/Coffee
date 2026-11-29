@@ -1,0 +1,147 @@
+import { isAuthorized } from '@/lib/server/auth';
+import { deleteItem, errMsg, getItem, listItems, upsertItems, type Row } from '@/lib/server/items';
+import { normalizeBrew, normalizeFood, titleOf } from '@/lib/server/normalize';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * 최소 MCP 서버 (Streamable HTTP, stateless, JSON 응답).
+ * 지원: initialize / ping / tools/list / tools/call. 인증: Authorization: Bearer HUB_TOKEN (또는 ?key=HUB_TOKEN).
+ */
+type Json = Record<string, unknown>;
+const KIND_ENUM = { type: 'string', enum: ['food', 'coffee'], description: 'food=음식 레시피, coffee=커피 추출 레시피' };
+
+const TOOLS = [
+  {
+    name: 'search_recipes',
+    description: '저장된 레시피를 검색/목록 조회한다. 제목·재료·원두·태그·메모에서 query를 찾는다. query 없으면 최신순 목록.',
+    inputSchema: { type: 'object', properties: { kind: KIND_ENUM, query: { type: 'string' }, limit: { type: 'number', description: '기본 20, 최대 100' } } },
+  },
+  {
+    name: 'get_recipe',
+    description: 'id로 레시피 한 개의 전체 내용을 가져온다.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'save_food_recipe',
+    description: '음식 레시피를 저장한다. id를 주면 해당 레시피를 덮어쓴다(수정). 수정 전에는 get_recipe로 기존 내용을 먼저 확인할 것.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '수정할 때만' }, title: { type: 'string' }, category: { type: 'string', description: '예: 한식, 간편식, 안주' },
+        servings: { type: 'string', description: '예: 1인분' }, minutes: { type: 'number', description: '조리시간(분)' },
+        ingredients: { type: 'array', items: { type: 'string' }, description: '예: "양파 1/2개"' },
+        steps: { type: 'array', items: { type: 'string' } }, tags: { type: 'array', items: { type: 'string' } }, memo: { type: 'string' },
+      },
+      required: ['title', 'ingredients', 'steps'],
+    },
+  },
+  {
+    name: 'save_coffee_recipe',
+    description: '커피 추출 레시피(기록)를 저장한다. 시음 점수는 선택. id를 주면 덮어쓴다.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' }, bean: { type: 'string', description: '원두 이름' }, roast: { type: 'string', description: '라이트/미디엄/다크 등' },
+        dripper: { type: 'string', description: '예: V60' }, filter: { type: 'string' }, dose: { type: 'number', description: '원두 g' },
+        water: { type: 'number', description: '물 g' }, temp: { type: 'number', description: '물 온도 ℃' }, grind: { type: 'string', description: '분쇄도, 예: ZP6 5.0' },
+        steps: { type: 'array', description: '붓기 단계. t=시작 초, g=누적 물 g', items: { type: 'object', properties: { label: { type: 'string' }, t: { type: 'number' }, g: { type: 'number' } }, required: ['label', 't', 'g'] } },
+        overall: { type: 'number', description: '별점 0~5' }, tags: { type: 'array', items: { type: 'string' } }, memo: { type: 'string' },
+      },
+      required: ['bean', 'dose', 'water'],
+    },
+  },
+  {
+    name: 'delete_recipe',
+    description: 'id로 레시피를 삭제한다. 되돌릴 수 없으니 사용자가 명확히 요청했을 때만 호출한다.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+];
+
+const label = (k: string) => (k === 'food' ? 'food' : 'coffee');
+const summary = (r: Row) => {
+  const d = r.data as Json;
+  return r.kind === 'food'
+    ? { id: r.id, kind: 'food', title: r.title, category: d.category, minutes: d.minutes, tags: d.tags }
+    : { id: r.id, kind: 'coffee', title: r.title, roast: d.roast, dripper: d.dripper, ratio: `${d.dose}g:${d.water}g`, overall: d.overall, tags: d.tags, date: d.date };
+};
+const text = (v: unknown, isError = false) => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v, null, 1) }], isError });
+
+async function callTool(name: string, a: Json) {
+  switch (name) {
+    case 'search_recipes': {
+      const kind = a.kind === 'food' ? 'food' : a.kind === 'coffee' ? 'brew' : undefined;
+      const q = String(a.query ?? '').trim().toLowerCase();
+      const limit = Math.min(100, Math.max(1, Number(a.limit) || 20));
+      const rows = (await listItems(kind)).filter((r) => !q || `${r.title} ${JSON.stringify(r.data)}`.toLowerCase().includes(q));
+      return text({ total: rows.length, results: rows.slice(0, limit).map(summary) });
+    }
+    case 'get_recipe': {
+      const r = await getItem(String(a.id ?? ''));
+      return r ? text({ id: r.id, kind: label(r.kind), ...r.data }) : text('해당 id의 레시피가 없어요.', true);
+    }
+    case 'save_food_recipe': {
+      const prev = a.id ? await getItem(String(a.id)) : null;
+      if (prev && prev.kind !== 'food') return text('이 id는 음식 레시피가 아니에요.', true);
+      const d = normalizeFood({ ...(prev?.data ?? {}), ...a });
+      await upsertItems('food', [{ id: d.id, title: titleOf('food', d), data: d }]);
+      return text({ saved: true, id: d.id, title: d.title });
+    }
+    case 'save_coffee_recipe': {
+      const prev = a.id ? await getItem(String(a.id)) : null;
+      if (prev && prev.kind !== 'brew') return text('이 id는 커피 레시피가 아니에요.', true);
+      const d = normalizeBrew({ ...(prev?.data ?? {}), ...a });
+      await upsertItems('brew', [{ id: d.id, title: titleOf('brew', d), data: d }]);
+      return text({ saved: true, id: d.id, title: titleOf('brew', d) });
+    }
+    case 'delete_recipe': {
+      const id = String(a.id ?? '');
+      if (!(await getItem(id))) return text('해당 id의 레시피가 없어요.', true);
+      await deleteItem(id);
+      return text({ deleted: true, id });
+    }
+    default: return null;
+  }
+}
+
+async function handle(msg: Json): Promise<Json | null> {
+  const id = msg.id as string | number | undefined;
+  const ok = (result: unknown) => ({ jsonrpc: '2.0', id, result });
+  const err = (code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } });
+  if (id === undefined) return null; // notification (예: notifications/initialized)
+  switch (msg.method) {
+    case 'initialize': {
+      const want = (msg.params as Json | undefined)?.protocolVersion;
+      return ok({
+        protocolVersion: typeof want === 'string' ? want : '2025-03-26',
+        capabilities: { tools: {} }, serverInfo: { name: 'jachwi-hub', version: '1.0.0' },
+        instructions: '자취방 허브의 커피/음식 레시피 저장소. 저장 전 search_recipes로 중복을 확인하고, 수정은 get_recipe → save_*_recipe(id 포함) 순서로 한다.',
+      });
+    }
+    case 'ping': return ok({});
+    case 'tools/list': return ok({ tools: TOOLS });
+    case 'tools/call': {
+      const p = (msg.params ?? {}) as Json;
+      try {
+        const r = await callTool(String(p.name), (p.arguments ?? {}) as Json);
+        return r ? ok(r) : err(-32602, `unknown tool: ${p.name}`);
+      } catch (e) { return ok(text(`오류: ${errMsg(e)}`, true)); }
+    }
+    default: return err(-32601, `method not found: ${msg.method}`);
+  }
+}
+
+export async function POST(req: Request) {
+  if (!isAuthorized(req, true)) return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } });
+  let body: unknown;
+  try { body = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }, { status: 400 }); }
+  const batch = Array.isArray(body);
+  const msgs = (Array.isArray(body) ? body : [body]) as Json[];
+  const out = (await Promise.all(msgs.map((m) => handle(m)))).filter(Boolean);
+  if (!out.length) return new Response(null, { status: 202 });
+  return Response.json(batch ? out : out[0]);
+}
+
+// stateless 서버라 SSE 스트림/세션 종료는 지원하지 않음
+export async function GET() { return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } }); }
+export async function DELETE() { return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } }); }
