@@ -36,7 +36,11 @@ function localRepo<T extends { id: string }>(key: string): Repo<T> {
 }
 
 function apiRepo<T extends { id: string }>(kind: ItemKind): Repo<T> {
-  const save = async (items: T[]) => { await api('/api/items', { method: 'POST', body: JSON.stringify({ kind, items }) }); };
+  // 서버는 요청당 500개까지만 받으므로 나눠서 보낸다 (큰 백업 가져오기가 잘리지 않도록)
+  const save = async (items: T[]) => {
+    for (let i = 0; i < items.length; i += 500)
+      await api('/api/items', { method: 'POST', body: JSON.stringify({ kind, items: items.slice(i, i + 500) }) });
+  };
   return {
     async list() { return (await api(`/api/items?kind=${kind}`)).json(); },
     add: (x) => save([x]),

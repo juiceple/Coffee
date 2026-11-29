@@ -14,7 +14,7 @@ npm run dev     # http://localhost:3000
 기본값은 **localStorage**(`NEXT_PUBLIC_STORAGE=local`): 이 기기 브라우저에만 저장되며 AI는 접근할 수 없습니다.
 
 ## AI 연동 켜기
-1. Supabase에 `supabase/migrations/0002_hub_items.sql` 적용 (`hub_items` 테이블, RLS 켜짐·정책 없음 → 서버 키로만 접근)
+1. Supabase에 `supabase/migrations/0002_hub_items.sql` 적용 (`coffee` 스키마의 `hub_items` 테이블, RLS 켜짐·정책 없음 → 서버 키로만 접근). 적용 후 Supabase 대시보드 Settings → API → **Exposed schemas**에 `coffee`를 추가하세요
 2. 환경변수 설정 (로컬은 `.env.local`, 배포는 호스팅 서비스의 환경변수):
    `NEXT_PUBLIC_STORAGE=api`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `HUB_TOKEN`(16자 이상 비밀 문자열)
 3. 사이트에 처음 들어가면 `HUB_TOKEN` 입력창이 뜹니다. 기존 커피 기록은 기록 탭 → 백업 내보내기/가져오기로 옮기세요.
