@@ -71,7 +71,11 @@ export default function HistoryTab({ brews, onNew, onReuse, onDelete, onImport }
                   <b>붓기</b> {b.steps.map((s) => `${fmt(s.t)} ${s.label} ${s.g}g`).join(' → ')}
                 </div>
               </div>
+              {b.summary && <p>{b.summary}</p>}
+              {(b.origin || b.process || b.grinder) && <p className="mute">{[b.origin, b.process, b.grinder && `그라인더 ${b.grinder}`].filter(Boolean).join(' · ')}</p>}
+              {!!b.tips?.length && <ul className="strat">{b.tips.map((x, i) => <li key={i}>{x}</li>)}</ul>}
               {b.memo && <p>{b.memo}</p>}
+              {b.source && <p className="mute">출처 <a href={b.source} target="_blank" rel="noreferrer">{b.source}</a></p>}
               <Hints list={tuneHints(b, b.taste, b.drawdown)} />
               <div className="row">
                 <button className="btn sm primary" onClick={() => onReuse(b)}>이 레시피로 다시</button>

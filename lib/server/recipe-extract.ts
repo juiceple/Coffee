@@ -8,40 +8,47 @@ const MODEL = process.env.RECIPE_AI_MODEL?.trim() || 'claude-sonnet-5-5';
 
 const TOOL = {
   name: 'submit_recipe',
-  description: '영상에서 추출한 레시피를 제출한다. 영상에 레시피가 없으면 found=false.',
+  description: '영상에서 추출한 레시피를 최대한 자세히 제출한다. 영상에 레시피가 없으면 found=false.',
   input_schema: {
     type: 'object' as const,
     properties: {
       found: { type: 'boolean', description: '영상 내용에 만들 수 있는 음식/커피 레시피가 있는가' },
       kind: { type: 'string', enum: ['food', 'coffee'], description: 'food=음식·음료·디저트 요리, coffee=커피 추출(핸드드립·에어로프레스·에스프레소 등)' },
       title: { type: 'string', description: '레시피 이름 (coffee 는 원두/레시피 이름)' },
+      summary: { type: 'string', description: '2~4문장 소개: 어떤 요리/커피인지, 맛·식감·특징, 이 레시피의 핵심 포인트' },
       category: { type: 'string', description: 'food 전용. 예: 한식, 간편식, 디저트, 안주' },
       servings: { type: 'string', description: 'food 전용. 예: 2인분' },
-      minutes: { type: 'number', description: 'food 전용. 조리시간(분). 모르면 생략' },
-      ingredients: { type: 'array', items: { type: 'string' }, description: 'food 전용. 분량 포함, 예: "양파 1/2개"' },
-      steps: { type: 'array', items: { type: 'string' }, description: 'food 전용. 만드는 순서(한 단계 한 문장)' },
+      minutes: { type: 'number', description: 'food 전용. 총 조리시간(분). 모르면 생략' },
+      difficulty: { type: 'string', description: 'food 전용. 쉬움/보통/어려움' },
+      ingredients: { type: 'array', items: { type: 'string' }, description: 'food 전용. 영상에 나온 모든 재료를 분량·손질법과 함께. 예: "양파 1/2개 (얇게 채 썰기)". 양념/소스처럼 묶음이 있으면 "[양념장]" 같은 제목 줄을 먼저 넣는다' },
+      steps: { type: 'array', items: { type: 'string' }, description: 'food 전용. 빠짐없는 상세 순서. 각 단계에 불 세기·시간·상태 신호(색, 소리, 질감)·주의점을 포함. 예: "중불에서 3분, 양파가 투명해질 때까지 볶는다"' },
+      storage: { type: 'string', description: 'food 전용. 보관법·재가열·유통기한 (언급된 경우만)' },
+      origin: { type: 'string', description: 'coffee 전용. 원산지/농장/품종 (언급된 경우만)' },
+      process: { type: 'string', description: 'coffee 전용. 가공 방식(워시드/내추럴 등)' },
       roast: { type: 'string', description: 'coffee 전용. 라이트/미디엄/다크 등' },
       dripper: { type: 'string', description: 'coffee 전용. 예: V60, 칼리타, 에어로프레스' },
       filter: { type: 'string' },
+      grinder: { type: 'string', description: 'coffee 전용. 그라인더 모델과 설정값' },
       dose: { type: 'number', description: 'coffee 전용. 원두 g' },
       water: { type: 'number', description: 'coffee 전용. 총 물 g' },
       temp: { type: 'number', description: 'coffee 전용. 물 온도 ℃' },
-      grind: { type: 'string', description: 'coffee 전용. 분쇄도' },
+      grind: { type: 'string', description: 'coffee 전용. 분쇄도 (굵기 설명 포함)' },
       pours: {
-        type: 'array', description: 'coffee 전용. 붓기 단계. t=시작 초, g=그 단계까지의 누적 물 g',
+        type: 'array', description: 'coffee 전용. 모든 붓기 단계. t=시작 초, g=그 단계까지의 누적 물 g, label=단계 이름과 붓는 방법(예: "뜸들이기 — 중앙에 천천히 적시듯")',
         items: { type: 'object', properties: { label: { type: 'string' }, t: { type: 'number' }, g: { type: 'number' } }, required: ['label', 't', 'g'] },
       },
+      tips: { type: 'array', items: { type: 'string' }, description: '영상에서 강조한 팁·실수 방지·대체 재료/대체 방법·맛 조절법. 각각 한 문장' },
       tags: { type: 'array', items: { type: 'string' } },
-      memo: { type: 'string', description: '팁·주의점·영상에서 강조한 포인트 요약' },
+      memo: { type: 'string', description: '그 외 영상에서 알려준 맛 평가, 추천 조합, 변형 레시피 등 위 항목에 안 들어간 내용' },
     },
     required: ['found'],
   },
 };
 
-const SYSTEM = `너는 유튜브 영상 자막에서 레시피를 정리하는 도우미다.
-- 자막은 자동 생성이라 오탈자·띄어쓰기 오류가 많다. 문맥으로 바로잡되, 영상에 없는 재료·수치·단계를 지어내지 않는다.
-- 분량이 언급되지 않은 재료는 이름만 적는다. 숫자가 불확실하면 생략한다.
-- 한국어로 간결하게 쓴다. 광고·잡담·구독 요청은 제외한다.
+const SYSTEM = `너는 유튜브 영상 자막에서 레시피를 "자세하게" 정리하는 도우미다. 요약이 아니라 따라 만들 수 있는 완성도의 레시피 문서를 만든다.
+- 영상에서 언급된 모든 재료·분량·온도·시간·불 세기·도구·상태 신호·팁을 빠뜨리지 말고 담는다. 단계는 뭉뚱그리지 말고 영상 흐름대로 세분한다.
+- 자막은 자동 생성이라 오탈자·띄어쓰기·단위 오류가 많다. 문맥으로 바로잡되(예: "간장 일 티" → 간장 1T), 영상에 없는 재료·수치·단계를 지어내지 않는다. 분량이 안 나온 재료는 이름만 적고, 확실하지 않은 수치는 생략한다.
+- 한국어로 쓴다. 광고·잡담·구독 요청은 제외한다.
 - 반드시 submit_recipe 도구를 한 번 호출해서 결과를 제출한다. 레시피가 없으면 found=false.`;
 
 const strArr = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : []);
@@ -69,7 +76,7 @@ async function callGemini(transcript: string, hint: Hint): Promise<Raw> {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SYSTEM }] },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 8192 },
         }),
       });
       if (!res.ok) { last = `${model}: ${res.status} ${(await res.text()).slice(0, 160)}`; continue; }
@@ -87,7 +94,7 @@ async function callClaude(transcript: string, hint: Hint): Promise<Raw> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return { ok: false, message: 'ANTHROPIC_API_KEY 환경변수가 설정되지 않았어요' };
   const res = await new Anthropic({ apiKey }).messages.create({
-    model: MODEL, max_tokens: 4096, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'auto' },
+    model: MODEL, max_tokens: 8192, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'auto' },
     messages: [{ role: 'user', content: `${hintLine(hint)}\n\n[영상 자막]\n${transcript}` }],
   });
   const block = res.content.find((b) => b.type === 'tool_use');
@@ -112,10 +119,10 @@ export async function extractRecipe(transcript: string, hint: Hint, sourceUrl: s
   const i = raw.input;
   if (i.found === false) return { ok: false, message: '이 영상에서 레시피를 찾지 못했어요' };
   const kind = hint !== 'auto' ? hint : i.kind === 'coffee' ? 'coffee' : 'food';
-  const note = [String(i.memo ?? '').trim(), `출처: ${sourceUrl}`].filter(Boolean).join('\n');
+  const common = { summary: i.summary, tips: strArr(i.tips), memo: String(i.memo ?? '').trim(), source: sourceUrl };
   const tags = [...strArr(i.tags), '유튜브'];
   if (kind === 'food') {
-    return { ok: true, recipe: { kind, data: { title: i.title, category: i.category, servings: i.servings, minutes: i.minutes, ingredients: strArr(i.ingredients), steps: strArr(i.steps), tags, memo: note } } };
+    return { ok: true, recipe: { kind, data: { title: i.title, category: i.category, servings: i.servings, minutes: i.minutes, ingredients: strArr(i.ingredients), steps: strArr(i.steps), tags, ...common, difficulty: i.difficulty, storage: i.storage } } };
   }
-  return { ok: true, recipe: { kind, data: { bean: i.title, roast: i.roast, dripper: i.dripper, filter: i.filter, dose: i.dose, water: i.water, temp: i.temp, grind: i.grind, steps: i.pours, tags, memo: note } } };
+  return { ok: true, recipe: { kind, data: { bean: i.title, roast: i.roast, dripper: i.dripper, filter: i.filter, dose: i.dose, water: i.water, temp: i.temp, grind: i.grind, steps: i.pours, tags, ...common, origin: i.origin, process: i.process, grinder: i.grinder } } };
 }

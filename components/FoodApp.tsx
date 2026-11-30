@@ -7,6 +7,7 @@ import type { FoodRecipe } from '@/lib/types';
 type Draft = { id: string; title: string; category: string; servings: string; minutes: string; ingredients: string; steps: string; tags: string; memo: string; createdAt: string };
 const blank = (): Draft => ({ id: '', title: '', category: '', servings: '1인분', minutes: '', ingredients: '', steps: '', tags: '', memo: '', createdAt: '' });
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
+const extra = (r?: FoodRecipe) => (r ? { summary: r.summary, difficulty: r.difficulty, tips: r.tips, storage: r.storage, source: r.source } : {});
 const toDraft = (r: FoodRecipe): Draft => ({ ...r, minutes: r.minutes == null ? '' : String(r.minutes), ingredients: r.ingredients.join('\n'), steps: r.steps.join('\n'), tags: r.tags.join(', ') });
 
 export default function FoodApp() {
@@ -36,6 +37,7 @@ export default function FoodApp() {
         id: edit.id || Date.now().toString(36), title: edit.title.trim(), category: edit.category.trim(), servings: edit.servings.trim(),
         minutes: edit.minutes.trim() && Number.isFinite(m) ? m : null, ingredients: lines(edit.ingredients), steps: lines(edit.steps),
         tags: edit.tags.split(/[,\n]/).map((t) => t.trim()).filter(Boolean), memo: edit.memo.trim(), createdAt: edit.createdAt || new Date().toISOString(),
+        ...extra(items.find((x) => x.id === edit.id)),
       });
       await refresh(); setEdit(null);
     } catch { setErr('저장하지 못했어요'); } finally { setBusy(false); }
@@ -74,13 +76,17 @@ export default function FoodApp() {
             {list.map((r) => (
               <div key={r.id} className="card item" onClick={() => setOpen(open === r.id ? null : r.id)}>
                 <h3>{r.title}</h3>
-                <div className="mute">{[r.category, r.servings, r.minutes ? `${r.minutes}분` : ''].filter(Boolean).join(' · ') || ' '}</div>
+                <div className="mute">{[r.category, r.servings, r.minutes ? `${r.minutes}분` : '', r.difficulty].filter(Boolean).join(' · ') || ' '}</div>
+                {r.summary && <p style={{ margin: '6px 0 0' }}>{r.summary}</p>}
                 {!!r.tags.length && <div style={{ marginTop: 6 }}>{r.tags.map((t) => <span key={t} className="chip" style={{ cursor: 'default', minHeight: 28, padding: '2px 10px', fontSize: 13 }}>{t}</span>)}</div>}
                 {open === r.id && (
                   <div onClick={(e) => e.stopPropagation()}>
                     {!!r.ingredients.length && <><h2 style={{ marginTop: 12 }}>재료</h2><ul className="strat">{r.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
                     {!!r.steps.length && <><h2>순서</h2><ol className="strat">{r.steps.map((x, i) => <li key={i}>{x}</li>)}</ol></>}
+                    {r.storage && <p className="mute"><b>보관</b> {r.storage}</p>}
+                    {!!r.tips?.length && <><h2>팁</h2><ul className="strat">{r.tips.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
                     {r.memo && <p>{r.memo}</p>}
+                    {r.source && <p className="mute">출처 <a href={r.source} target="_blank" rel="noreferrer">{r.source}</a></p>}
                     <div className="row">
                       <button className="btn sm primary" onClick={() => setEdit(toDraft(r))}>수정</button>
                       <button className="btn sm danger" onClick={async () => { if (confirm('이 레시피를 삭제할까요?')) { await foodRepo.remove(r.id); await refresh(); } }}>삭제</button>

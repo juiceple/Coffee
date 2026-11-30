@@ -7,6 +7,12 @@ const strList = (v: unknown): string[] =>
   (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : []).map((x) => str(x)).filter(Boolean);
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
+/** 비어 있는 선택 필드는 저장하지 않는다 (기존 데이터 모양 유지). */
+const opt = (s: Record<string, string>, l: Record<string, string[]>) => ({
+  ...Object.fromEntries(Object.entries(s).filter(([, v]) => v)),
+  ...Object.fromEntries(Object.entries(l).filter(([, v]) => v.length)),
+});
+
 export function normalizeFood(i: Record<string, unknown>): FoodRecipe {
   const m = i.minutes == null || i.minutes === '' ? null : num(i.minutes, NaN);
   return {
@@ -14,6 +20,7 @@ export function normalizeFood(i: Record<string, unknown>): FoodRecipe {
     servings: str(i.servings), minutes: m != null && Number.isFinite(m) ? m : null,
     ingredients: strList(i.ingredients), steps: strList(i.steps), tags: strList(i.tags),
     memo: str(i.memo), createdAt: str(i.createdAt) || new Date().toISOString(),
+    ...opt({ summary: str(i.summary), difficulty: str(i.difficulty), storage: str(i.storage), source: str(i.source) }, { tips: strList(i.tips) }),
   };
 }
 
@@ -28,6 +35,7 @@ export function normalizeBrew(i: Record<string, unknown>): Brew {
     filter: str(i.filter), dose: num(i.dose, 15), water: num(i.water, 240), temp: num(i.temp, 92), grind: str(i.grind),
     steps, drawdown: i.drawdown == null ? null : num(i.drawdown, 0) || null, tds: i.tds == null ? null : num(i.tds, 0) || null,
     taste, overall: Math.min(5, Math.max(0, Math.round(num(i.overall, 0)))), tags: strList(i.tags), memo: str(i.memo),
+    ...opt({ summary: str(i.summary), origin: str(i.origin), process: str(i.process), grinder: str(i.grinder), source: str(i.source) }, { tips: strList(i.tips) }),
   };
 }
 
