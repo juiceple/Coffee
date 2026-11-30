@@ -1,10 +1,10 @@
 import { isAuthorized } from '@/lib/server/auth';
 import { deleteItem, errMsg, listItems, upsertItems } from '@/lib/server/items';
-import { normalizeBrew, normalizeFood, titleOf } from '@/lib/server/normalize';
+import { GENERIC_KINDS, normalizeBrew, normalizeFood, normalizeGeneric, titleOf } from '@/lib/server/normalize';
 import type { ItemKind } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-const kindOf = (v: unknown): ItemKind | null => (v === 'brew' || v === 'food' ? v : null);
+const kindOf = (v: unknown): ItemKind | null => (v === 'brew' || v === 'food' || (typeof v === 'string' && GENERIC_KINDS.includes(v)) ? (v as ItemKind) : null);
 const deny = () => Response.json({ error: 'unauthorized' }, { status: 401 });
 const fail = (e: unknown) => Response.json({ error: errMsg(e) }, { status: 500 });
 
@@ -12,7 +12,7 @@ const fail = (e: unknown) => Response.json({ error: errMsg(e) }, { status: 500 }
 export async function GET(req: Request) {
   if (!isAuthorized(req)) return deny();
   const kind = kindOf(new URL(req.url).searchParams.get('kind'));
-  if (!kind) return Response.json({ error: 'kind 는 brew 또는 food' }, { status: 400 });
+  if (!kind) return Response.json({ error: '잘못된 kind' }, { status: 400 });
   try { return Response.json((await listItems(kind)).map((r) => r.data)); } catch (e) { return fail(e); }
 }
 
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
   const kind = kindOf(body.kind);
   if (!kind || !Array.isArray(body.items)) return Response.json({ error: 'kind, items[] 필요' }, { status: 400 });
   const rows = body.items.slice(0, 500).map((raw) => {
+    if (kind !== 'food' && kind !== 'brew') return normalizeGeneric(kind, raw ?? {});
     const d = kind === 'food' ? normalizeFood(raw ?? {}) : normalizeBrew(raw ?? {});
     return { id: d.id, title: titleOf(kind, d), data: d };
   });

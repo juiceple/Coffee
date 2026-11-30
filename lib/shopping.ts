@@ -6,7 +6,7 @@ export type ShopItem = { key: string; name: string; qty: number | null; unit: st
 const LINE = /^(.*?)\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½⅓⅔¼¾])\s*([가-힣a-zA-Z%]*)/;
 
 /** 재료 줄 → 이름/수량/단위. 숫자가 없으면 수량 없이 이름만. */
-function parseLine(raw: string): { name: string; qty: number | null; unit: string } | null {
+export function parseLine(raw: string): { name: string; qty: number | null; unit: string } | null {
   const line = raw.replace(/\([^)]*\)/g, '').replace(/[,，]\s*$/, '').trim();
   if (!line || /^\[.*\]$/.test(line)) return null;
   const m = line.match(LINE);

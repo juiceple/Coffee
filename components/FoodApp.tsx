@@ -6,6 +6,9 @@ import { baseServings, formatQty, scaleLine } from '@/lib/scale';
 import { mmss, timeLink } from '@/lib/youtube-id';
 import type { FoodRecipe } from '@/lib/types';
 import ShoppingList from './ShoppingList';
+import { today } from '@/lib/dates';
+import { newId, useCollection } from '@/lib/useCollection';
+import type { CookLog, PantryItem } from '@/lib/types';
 import YoutubeImport from './YoutubeImport';
 
 type Draft = { id: string; title: string; category: string; servings: string; minutes: string; ingredients: string; steps: string; tags: string; memo: string; createdAt: string };
@@ -25,6 +28,11 @@ export default function FoodApp() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [shop, setShop] = useState(false);
+  const pantry = useCollection<PantryItem>('pantry').items;
+  const logs = useCollection<CookLog>('cooklog');
+  const [logFor, setLogFor] = useState<string | null>(null);
+  const [logRate, setLogRate] = useState(4);
+  const [logMemo, setLogMemo] = useState('');
   const [factor, setFactor] = useState(1); // 펼친 레시피의 인분 배수 (화면 표시용)
 
   const refresh = () => foodRepo.list().then(setItems).catch(() => setErr('불러오지 못했어요'));
@@ -82,7 +90,7 @@ export default function FoodApp() {
               <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => setShop(true)}>🛒 장보기</button>
               <button className="btn primary" style={{ flex: '0 0 auto' }} onClick={() => setEdit(blank())}>＋ 새 레시피</button>
             </div>
-            {shop && <ShoppingList items={items} onClose={() => setShop(false)} />}
+            {shop && <ShoppingList items={items} pantry={pantry} onClose={() => setShop(false)} />}
             <YoutubeImport defaultKind="food" onSaved={refresh} />
             {!items.length && <div className="empty card"><b>🍳</b>아직 저장한 레시피가 없어요.<br />직접 추가하거나 AI에게 저장을 부탁해보세요.</div>}
             {!!items.length && !list.length && <div className="empty">검색 결과가 없어요.</div>}
@@ -92,6 +100,7 @@ export default function FoodApp() {
                 <h3>{r.title}</h3>
                 <div className="mute">{[r.category, r.servings, r.minutes ? `${r.minutes}분` : '', r.difficulty].filter(Boolean).join(' · ') || ' '}</div>
                 {r.summary && <p style={{ margin: '6px 0 0' }}>{r.summary}</p>}
+                {(() => { const l = logs.items.filter((x) => x.recipeId === r.id).sort((a, b) => b.date.localeCompare(a.date)); return l.length ? <div className="mute" style={{ marginTop: 4 }}>🍽 {l.length}회 · 최근 {l[0].date.slice(5)} · 평균 ★{(l.reduce((a, x) => a + x.rating, 0) / l.length).toFixed(1)}{l[0].memo ? ` · “${l[0].memo}”` : ''}</div> : null; })()}
                 {!!r.tags.length && <div style={{ marginTop: 6 }}>{r.tags.map((t) => <span key={t} className="chip" style={{ cursor: 'default', minHeight: 28, padding: '2px 10px', fontSize: 13 }}>{t}</span>)}</div>}
                 {open === r.id && (
                   <div onClick={(e) => e.stopPropagation()}>
@@ -105,7 +114,18 @@ export default function FoodApp() {
                     {!!r.tips?.length && <><h2>팁</h2><ul className="strat">{r.tips.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
                     {r.memo && <p>{r.memo}</p>}
                     {r.source && <p className="mute">출처 <a href={r.source} target="_blank" rel="noreferrer">{r.sourceTitle || r.source}</a>{r.channel ? ` · ${r.channel}` : ''}</p>}
+                    {logFor === r.id ? (
+                      <div className="card flat" style={{ marginBottom: 8 }}>
+                        <div className="row" style={{ alignItems: 'center' }}><span className="mute">별점</span>{[1, 2, 3, 4, 5].map((n) => <button key={n} className={`chip${logRate === n ? ' on' : ''}`} style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => setLogRate(n)}>{n}</button>)}</div>
+                        <input style={{ marginTop: 6 }} value={logMemo} onChange={(e) => setLogMemo(e.target.value)} placeholder="한 줄 메모 (다음엔 간을 약하게…)" />
+                        <div className="row" style={{ marginTop: 6 }}>
+                          <button className="btn sm primary" onClick={async () => { await logs.save({ id: newId(), date: today(), recipeId: r.id, title: r.title, rating: logRate, memo: logMemo.trim() }); setLogFor(null); setLogMemo(''); }}>기록</button>
+                          <button className="btn sm" onClick={() => setLogFor(null)}>취소</button>
+                        </div>
+                      </div>
+                    ) : null}
                     <div className="row">
+                      <button className="btn sm" onClick={() => setLogFor(r.id)}>🍽 해먹었어요</button>
                       <button className="btn sm primary" onClick={() => setEdit(toDraft(r))}>수정</button>
                       <button className="btn sm danger" onClick={async () => { if (confirm('이 레시피를 삭제할까요?')) { await foodRepo.remove(r.id); await refresh(); } }}>삭제</button>
                     </div>
