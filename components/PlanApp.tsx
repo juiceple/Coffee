@@ -6,13 +6,16 @@ import { newId, useCollection } from '@/lib/useCollection';
 import type { CookLog, FoodRecipe, PantryItem, PlanEntry } from '@/lib/types';
 import Page, { Chip } from './Page';
 import ShoppingList from './ShoppingList';
+import DeductPanel from './DeductPanel';
 
 const SLOTS = ['아침', '점심', '저녁'];
 
 export default function PlanApp() {
   const plan = useCollection<PlanEntry>('plan');
   const logs = useCollection<CookLog>('cooklog');
-  const pantry = useCollection<PantryItem>('pantry').items;
+  const pantryC = useCollection<PantryItem>('pantry');
+  const pantry = pantryC.items;
+  const [deduct, setDeduct] = useState<{ entry: string; recipe: FoodRecipe } | null>(null);
   const [recipes, setRecipes] = useState<FoodRecipe[]>([]);
   const [start, setStart] = useState(weekStart(today()));
   const [adding, setAdding] = useState<string | null>(null); // 날짜
@@ -31,10 +34,9 @@ export default function PlanApp() {
     const r = recipes.find((x) => x.id === rid);
     const title = free.trim() || r?.title || '';
     if (!title) return;
-    await plan.save({ id: newId(), date: adding, slot, recipeId: free.trim() ? '' : rid, recipeTitle: title, note: '' });
-    setAdding(null); setFree('');
+    if (await plan.save({ id: newId(), date: adding, slot, recipeId: free.trim() ? '' : rid, recipeTitle: title, note: '' })) { setAdding(null); setFree(''); }
   };
-  const cooked = (e: PlanEntry) => logs.save({ id: newId(), date: e.date, recipeId: e.recipeId, title: e.recipeTitle, rating: 4, memo: '' });
+  const cooked = async (e: PlanEntry) => { const ok = await logs.save({ id: newId(), date: e.date, recipeId: e.recipeId, title: e.recipeTitle, rating: 4, memo: '', planId: e.id }); const r = recipes.find((x) => x.id === e.recipeId); if (ok && r) setDeduct({ entry: e.id, recipe: r }); };
 
   if (shop) return <Page title="🛒 이번 주 장보기"><ShoppingList items={recipes} pantry={pantry} initialPick={pick} onClose={() => setShop(false)} /></Page>;
   return (
@@ -55,13 +57,16 @@ export default function PlanApp() {
               <b>{label(d)}</b><button className="btn sm" onClick={() => setAdding(adding === d ? null : d)}>＋ 추가</button>
             </div>
             {es.map((e) => {
-              const done = logs.items.some((l) => l.date === e.date && l.title === e.recipeTitle);
+              const done = logs.items.some((l) => l.planId === e.id);
               return (
-                <div key={e.id} className="row" style={{ alignItems: 'center', padding: '4px 0' }}>
+                <div key={e.id}>
+                <div className="row" style={{ alignItems: 'center', padding: '4px 0' }}>
                   <span className="chip" style={{ cursor: 'default', minHeight: 24, padding: '0 8px', fontSize: 12 }}>{e.slot}</span>
                   <span style={{ flex: 1, textDecoration: done ? 'line-through' : 'none' }}>{e.recipeTitle}</span>
                   {!done && <button className="btn sm" onClick={() => cooked(e)}>🍽 먹음</button>}
                   <button className="btn sm danger" aria-label="삭제" onClick={() => plan.remove(e.id)}>✕</button>
+                </div>
+                {deduct?.entry === e.id && <DeductPanel recipe={deduct.recipe} factor={1} pantry={pantry} onSave={pantryC.save} onRemove={pantryC.remove} onClose={() => setDeduct(null)} />}
                 </div>
               );
             })}

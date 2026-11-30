@@ -7,6 +7,7 @@ import { newId, useCollection } from '@/lib/useCollection';
 import type { FoodRecipe, PantryItem } from '@/lib/types';
 import { useEffect } from 'react';
 import Page, { Chip } from './Page';
+import ReceiptImport from './ReceiptImport';
 
 const LOCS = ['냉장', '냉동', '실온'];
 const blank = (): PantryItem => ({ id: '', name: '', qty: '', expiry: '', location: '냉장', note: '', addedAt: '' });
@@ -25,8 +26,9 @@ export default function PantryApp() {
 
   const addBulk = async () => {
     const names = bulk.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
-    for (const name of names) await save({ ...blank(), id: newId(), name, addedAt: today() });
-    setBulk('');
+    const failed: string[] = [];
+    for (const name of names) if (!(await save({ ...blank(), id: newId(), name, addedAt: today() }))) failed.push(name);
+    setBulk(failed.join(', ')); // 실패한 것만 남겨 다시 시도할 수 있게
   };
   const f = (k: keyof PantryItem) => (e: { target: { value: string } }) => setEdit((d) => d && { ...d, [k]: e.target.value });
 
@@ -44,7 +46,7 @@ export default function PantryApp() {
           <div style={{ marginTop: 10 }}><label>보관</label><div className="row">{LOCS.map((l) => <Chip key={l} on={edit.location === l} onClick={() => setEdit((d) => d && { ...d, location: l })}>{l}</Chip>)}</div></div>
           <div style={{ marginTop: 10 }}><label>메모</label><input value={edit.note} onChange={f('note')} /></div>
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn primary" disabled={!edit.name.trim()} onClick={async () => { await save({ ...edit, id: edit.id || newId(), name: edit.name.trim(), addedAt: edit.addedAt || today() }); setEdit(null); }}>저장</button>
+            <button className="btn primary" disabled={!edit.name.trim()} onClick={async () => { if (await save({ ...edit, id: edit.id || newId(), name: edit.name.trim(), addedAt: edit.addedAt || today() })) setEdit(null); }}>저장</button>
             <button className="btn" onClick={() => setEdit(null)}>취소</button>
           </div>
         </div>
@@ -60,6 +62,8 @@ export default function PantryApp() {
             {!!ready.length && <><b>지금 바로 가능</b>{ready.slice(0, 5).map((s) => <Row key={s.recipe.id} s={s} />)}</>}
             {!!near.length && <><b style={{ display: 'block', marginTop: 10 }}>한두 가지만 사면 가능</b>{near.slice(0, 6).map((s) => <Row key={s.recipe.id} s={s} />)}</>}
           </div>
+
+          <ReceiptImport onSave={save} />
 
           <div className="card">
             <h2>재료 빠르게 추가</h2>

@@ -39,7 +39,7 @@ export type Bean = { id: string; name: string; roaster: string; roastDate: strin
 /** 식단 한 칸 (날짜 + 끼니 + 레시피) */
 export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipeTitle: string; note: string };
 /** 요리 기록 */
-export type CookLog = { id: string; date: string; recipeId: string; title: string; rating: number; memo: string };
+export type CookLog = { id: string; date: string; recipeId: string; title: string; rating: number; memo: string; planId?: string };
 /** 고정지출/구독. cycle: monthly(매월 day일) | yearly(매년 date) | once */
 export type Expense = { id: string; name: string; amount: number; cycle: string; day: number; date: string; category: string; note: string };
 /** 집안일: 마지막으로 한 날 + 주기(일) */

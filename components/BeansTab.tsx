@@ -49,7 +49,7 @@ export default function BeansTab({ brews, onReuse, onUse }: { brews: Brew[]; onR
             <div><label>가격(원)</label><input inputMode="numeric" value={e.price || ''} onChange={set('price', true)} /></div>
           </div>
           <div style={{ marginTop: 10 }}><label>메모</label><input value={e.note} onChange={set('note')} /></div>
-          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={!e.name.trim()} onClick={async () => { await save({ ...e, id: e.id || newId(), name: e.name.trim() }); setE(null); }}>저장</button><button className="btn" onClick={() => setE(null)}>취소</button></div>
+          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={!e.name.trim()} onClick={async () => { if (await save({ ...e, id: e.id || newId(), name: e.name.trim() })) setE(null); }}>저장</button><button className="btn" onClick={() => setE(null)}>취소</button></div>
         </div>
       ) : (
         <>

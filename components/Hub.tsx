@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { STORAGE_API, foodRepo, repo } from '@/lib/repo';
 import YoutubeImport from './YoutubeImport';
-import { dday } from '@/lib/dates';
+import BackupCard from './BackupCard';
+import NotifyCard from './NotifyCard';
+import { computeAlerts } from '@/lib/alerts';
 import { useCollection } from '@/lib/useCollection';
-import { choreDue, gearReplaceDue, nextDue } from './LifeApp';
 import type { Bean, Chore, Expense, Gear, PantryItem } from '@/lib/types';
 
 const SECTIONS = [
@@ -31,13 +32,7 @@ export default function Hub() {
   const pantry = useCollection<PantryItem>('pantry').items, plan = useCollection('plan').items, beans = useCollection<Bean>('bean').items;
   const chores = useCollection<Chore>('chore').items, expenses = useCollection<Expense>('expense').items, gears = useCollection<Gear>('gear').items;
   const counts: Record<string, number> = { ...n, pantry: pantry.length, plan: plan.length, life: chores.length + expenses.length + gears.length };
-  // 오늘 챙길 것 (임박/지연)
-  const alerts: { icon: string; text: string; href: string; hot: boolean }[] = [];
-  for (const p of pantry) { const d = dday(p.expiry); if (d != null && d <= 3) alerts.push({ icon: '🧊', text: `${p.name} ${d < 0 ? '유통기한 지남' : d === 0 ? '오늘까지' : `D-${d}`}`, href: '/pantry', hot: d < 0 }); }
-  for (const c of chores) { const d = dday(choreDue(c)); if (d != null && d <= 0) alerts.push({ icon: '🧹', text: `${c.name} ${d < 0 ? `${-d}일 밀림` : '오늘'}`, href: '/life', hot: d < 0 }); }
-  for (const e of expenses) { const nd = nextDue(e), d = dday(nd ?? undefined); if (d != null && d <= 3) alerts.push({ icon: '💳', text: `${e.name} ${e.amount.toLocaleString('ko-KR')}원 ${d === 0 ? '오늘' : `D-${d}`}`, href: '/life', hot: d === 0 }); }
-  for (const g of gears) { const w = dday(g.warranty), rd = gearReplaceDue(g), r = rd ? dday(rd) : null; if (r != null && r <= 7) alerts.push({ icon: '📦', text: `${g.name} 교체 ${r <= 0 ? '시기' : `D-${r}`}`, href: '/life', hot: r <= 0 }); if (w != null && w >= 0 && w <= 14) alerts.push({ icon: '📦', text: `${g.name} 보증 D-${w}`, href: '/life', hot: false }); }
-  for (const b of beans) { if (b.remaining > 0 && b.remaining < 40) alerts.push({ icon: '🫘', text: `${b.name} ${b.remaining}g 남음`, href: '/coffee', hot: false }); }
+  const alerts = computeAlerts({ pantry, chores, expenses, gears, beans }); // 오늘 챙길 것
   const mcp = `${origin || 'https://내-사이트'}/mcp`;
 
   return (
@@ -61,6 +56,9 @@ export default function Hub() {
         </div>
 
         <YoutubeImport onSaved={count} />
+
+        <NotifyCard />
+        <BackupCard onDone={count} />
 
         <details className="card flat" style={{ marginTop: 16 }}>
           <summary>AI 연결하기 (MCP)</summary>

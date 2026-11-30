@@ -5,7 +5,18 @@ import type { FoodRecipe, PantryItem } from './types';
 /** 집에 항상 있다고 보는 기본 양념 — 재고에 없어도 "부족"으로 치지 않는다. */
 const STAPLES = ['물', '소금', '후추', '설탕', '식용유', '간장', '참기름', '올리브유', '맛술', '식초', '다진마늘', '깨'];
 const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
-export const sameFood = (a: string, b: string) => { const x = norm(a), y = norm(b); return x.length > 0 && y.length > 0 && (x === y || (Math.min(x.length, y.length) >= 2 && (x.includes(y) || y.includes(x)))); };
+/** 같은 재료로 보는 별칭 묶음. 부분 문자열 포함(고추 ⊂ 고추장)은 같은 재료로 치지 않는다. */
+const SYNONYMS = [['계란', '달걀'], ['대파', '파'], ['쪽파', '실파'], ['양파', '적양파'], ['돼지고기', '돈육'], ['소고기', '쇠고기'], ['감자', '햇감자'], ['마늘', '통마늘'], ['부추', '정구지'], ['고춧가루', '고추가루'], ['참기름', '들기름']].map((g) => g.map(norm));
+const canon = (s: string) => { const n = norm(s); return SYNONYMS.find((g) => g.includes(n))?.[0] ?? n; };
+/** 정확 일치(별칭 포함) 또는 공백으로 나뉜 단어 하나가 정확히 같을 때만 같은 재료. 예: "국산 대파" = "대파", "고추장" ≠ "고추". */
+export const sameFood = (a: string, b: string) => {
+  const x = canon(a), y = canon(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const tok = (s: string) => s.trim().split(/\s+/).filter((t) => t.length >= 2).map(canon);
+  const ta = tok(a), tb = tok(b);
+  return (ta.length > 1 || tb.length > 1) && ta.some((t) => tb.includes(t));
+};
 export const isStaple = (name: string) => STAPLES.some((s) => sameFood(name, s));
 export const findPantry = (name: string, pantry: PantryItem[]) => pantry.find((p) => sameFood(name, p.name));
 

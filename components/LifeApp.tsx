@@ -1,24 +1,13 @@
 'use client';
 import { useState } from 'react';
-import { addDays, dday, ddayText, daysBetween, iso, label, nextMonthly, today } from '@/lib/dates';
+import { dday, ddayText, daysBetween, label, today } from '@/lib/dates';
 import { newId, useCollection } from '@/lib/useCollection';
+import { choreDue, gearReplaceDue, nextDue } from '@/lib/life';
 import type { Chore, Expense, Gear } from '@/lib/types';
 import Page, { Chip } from './Page';
 
 type Tab = 'expense' | 'chore' | 'gear';
 const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`;
-
-/** 고정지출의 다음 결제일 */
-export function nextDue(e: Expense): string | null {
-  if (e.cycle === 'monthly') return e.day >= 1 && e.day <= 31 ? nextMonthly(e.day) : null;
-  if (!e.date) return null;
-  if (e.cycle === 'once') return e.date >= today() ? e.date : null;
-  const [, m, d] = e.date.split('-').map(Number), y = new Date().getFullYear();
-  for (const yy of [y, y + 1]) { const c = iso(new Date(yy, m - 1, Math.min(d, new Date(yy, m, 0).getDate()))); if (c >= today()) return c; }
-  return null;
-}
-export const choreDue = (c: Chore) => (c.lastDone ? addDays(c.lastDone, c.everyDays || 1) : today());
-export const gearReplaceDue = (g: Gear) => (g.replaceEveryDays > 0 ? addDays(g.lastReplaced || g.purchased || today(), g.replaceEveryDays) : null);
 
 const tone = (d: number | null, soon = 3) => (d != null && d < 0 ? '4px solid #d9534f' : d != null && d <= soon ? '4px solid #f0ad4e' : undefined);
 
@@ -61,7 +50,7 @@ function Expenses() {
             {e.cycle === 'monthly' ? <><label>매월 결제일 (1~31)</label><input inputMode="numeric" value={e.day || ''} onChange={set('day', true)} /></> : <><label>{e.cycle === 'yearly' ? '결제일 (연도는 무관, 월/일만 사용)' : '결제일'}</label><input type="date" value={e.date} onChange={set('date')} /></>}
           </div>
           <div style={{ marginTop: 10 }}><label>메모</label><input value={e.note} onChange={set('note')} /></div>
-          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={!e.name.trim()} onClick={async () => { await save({ ...e, id: e.id || newId(), name: e.name.trim() }); setE(null); }}>저장</button><button className="btn" onClick={() => setE(null)}>취소</button></div>
+          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={!e.name.trim()} onClick={async () => { if (await save({ ...e, id: e.id || newId(), name: e.name.trim() })) setE(null); }}>저장</button><button className="btn" onClick={() => setE(null)}>취소</button></div>
         </div>
       ) : (
         <>
@@ -95,7 +84,7 @@ function Chores() {
         <h2>집안일 추가</h2>
         <div className="row"><input style={{ flex: '2 1 140px' }} value={name} onChange={(e) => setName(e.target.value)} placeholder="이불 빨래, 배수구 청소…" /><input style={{ flex: '1 1 80px' }} inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} aria-label="주기(일)" /><span className="mute" style={{ alignSelf: 'center' }}>일마다</span></div>
         <div className="row" style={{ marginTop: 8 }}>{[['3', '3일'], ['7', '매주'], ['14', '2주'], ['30', '매월'], ['90', '분기']].map(([v, l]) => <Chip key={v} on={every === v} onClick={() => setEvery(v)}>{l}</Chip>)}</div>
-        <div className="row" style={{ marginTop: 8 }}><button className="btn primary" disabled={!name.trim()} onClick={async () => { await save({ id: newId(), name: name.trim(), everyDays: Number(every) || 7, lastDone: '', note: '' }); setName(''); }}>추가</button></div>
+        <div className="row" style={{ marginTop: 8 }}><button className="btn primary" disabled={!name.trim()} onClick={async () => { if (await save({ id: newId(), name: name.trim(), everyDays: Number(every) || 7, lastDone: '', note: '' })) setName(''); }}>추가</button></div>
       </div>
       {loaded && !items.length && <div className="empty card"><b>🧹</b>주기가 있는 집안일을 등록하면 할 때를 알려줘요.</div>}
       {sorted.map((c) => {
@@ -135,7 +124,7 @@ function Gears() {
             <div><label>마지막 교체일</label><input type="date" value={g.lastReplaced} onChange={set('lastReplaced')} /></div>
           </div>
           <div style={{ marginTop: 10 }}><label>위치 / 메모</label><input value={g.location} onChange={set('location')} placeholder="보증서는 서랍 2번째 칸" /></div>
-          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={!g.name.trim()} onClick={async () => { await save({ ...g, id: g.id || newId(), name: g.name.trim() }); setG(null); }}>저장</button><button className="btn" onClick={() => setG(null)}>취소</button></div>
+          <div className="row" style={{ marginTop: 12 }}><button className="btn primary" disabled={!g.name.trim()} onClick={async () => { if (await save({ ...g, id: g.id || newId(), name: g.name.trim() })) setG(null); }}>저장</button><button className="btn" onClick={() => setG(null)}>취소</button></div>
         </div>
       ) : (
         <>

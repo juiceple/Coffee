@@ -55,7 +55,7 @@ const SPEC: Record<string, { s: string[]; n: string[] }> = {
   pantry: { s: ['name', 'qty', 'expiry', 'location', 'note', 'addedAt'], n: [] },
   bean: { s: ['name', 'roaster', 'roastDate', 'boughtDate', 'note'], n: ['grams', 'remaining', 'price'] },
   plan: { s: ['date', 'slot', 'recipeId', 'recipeTitle', 'note'], n: [] },
-  cooklog: { s: ['date', 'recipeId', 'title', 'memo'], n: ['rating'] },
+  cooklog: { s: ['date', 'recipeId', 'title', 'memo', 'planId'], n: ['rating'] },
   expense: { s: ['name', 'cycle', 'date', 'category', 'note'], n: ['amount', 'day'] },
   chore: { s: ['name', 'lastDone', 'note'], n: ['everyDays'] },
   gear: { s: ['name', 'purchased', 'warranty', 'lastReplaced', 'location', 'note'], n: ['replaceEveryDays'] },
@@ -65,7 +65,7 @@ export const GENERIC_KINDS = Object.keys(SPEC);
 export function normalizeGeneric(kind: string, i: Record<string, unknown>): { id: string; title: string; data: Record<string, unknown> } {
   const spec = SPEC[kind];
   const data: Record<string, unknown> = { id: str(i.id) || newId() };
-  for (const k of spec.s) data[k] = str(i[k]).slice(0, 2000);
+  for (const k of spec.s) { const v = str(i[k]).slice(0, 2000); if (v || k !== 'planId') data[k] = v; } // planId 는 있을 때만
   for (const k of spec.n) data[k] = num(i[k], 0);
   const title = str(data.name) || str(data.recipeTitle) || str(data.title) || kind;
   return { id: data.id as string, title, data };

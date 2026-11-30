@@ -3,7 +3,7 @@ import { deleteItem, errMsg, getItem, listItems, upsertItems, type Row } from '@
 import { importVideo } from '@/lib/server/import';
 import { extractVideoId } from '@/lib/youtube-id';
 import { suggestMeals } from '@/lib/meals';
-import { dday } from '@/lib/dates';
+import { dday, setToday, tzToday } from '@/lib/dates';
 import type { FoodRecipe, PantryItem } from '@/lib/types';
 import { normalizeBrew, normalizeFood, normalizeGeneric, titleOf } from '@/lib/server/normalize';
 
@@ -109,7 +109,7 @@ async function callTool(name: string, a: Json) {
       const kind = a.kind === 'food' ? 'food' : a.kind === 'coffee' ? 'brew' : undefined;
       const q = String(a.query ?? '').trim().toLowerCase();
       const limit = Math.min(100, Math.max(1, Number(a.limit) || 20));
-      const rows = (await listItems(kind)).filter((r) => !q || `${r.title} ${JSON.stringify(r.data)}`.toLowerCase().includes(q));
+      const rows = (await listItems(kind)).filter((r) => (r.kind === 'brew' || r.kind === 'food') && (!q || `${r.title} ${JSON.stringify(r.data)}`.toLowerCase().includes(q)));
       return text({ total: rows.length, results: rows.slice(0, limit).map(summary) });
     }
     case 'get_recipe': {
@@ -149,7 +149,7 @@ async function callTool(name: string, a: Json) {
     case 'save_pantry_item': {
       const prev = a.id ? await getItem(String(a.id)) : null;
       if (a.id && (!prev || prev.kind !== 'pantry')) return text('이 id는 냉장고 재료가 아니에요.', true);
-      const g = normalizeGeneric('pantry', { addedAt: new Date().toISOString().slice(0, 10), ...(prev?.data ?? {}), ...a });
+      const g = normalizeGeneric('pantry', { addedAt: tzToday(), ...(prev?.data ?? {}), ...a });
       await upsertItems('pantry', [{ id: g.id, title: g.title, data: g.data }]);
       return text({ saved: true, id: g.id, name: g.title });
     }
@@ -168,7 +168,7 @@ async function callTool(name: string, a: Json) {
     case 'log_cooked': {
       const r = await getItem(String(a.recipe_id ?? ''));
       if (!r || r.kind !== 'food') return text('해당 id의 음식 레시피가 없어요.', true);
-      const g = normalizeGeneric('cooklog', { date: new Date().toISOString().slice(0, 10), recipeId: r.id, title: r.title, rating: Math.min(5, Math.max(1, Number(a.rating) || 4)), memo: a.memo });
+      const g = normalizeGeneric('cooklog', { date: tzToday(), recipeId: r.id, title: r.title, rating: Math.min(5, Math.max(1, Number(a.rating) || 4)), memo: a.memo });
       await upsertItems('cooklog', [{ id: g.id, title: r.title, data: g.data }]);
       return text({ logged: true, id: g.id, title: r.title });
     }
@@ -210,6 +210,7 @@ async function handle(msg: Json): Promise<Json | null> {
 }
 
 export async function POST(req: Request) {
+  setToday(tzToday()); // 서버는 UTC 라 한국 날짜 기준으로 D-day 계산
   if (!isAuthorized(req, true)) return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } });
   let body: unknown;
   try { body = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }, { status: 400 }); }

@@ -42,3 +42,10 @@ npm run dev     # http://localhost:3000
 - ☕ 커피 → 원두 탭: 원두 재고(로스팅 후 경과일·남은 양) + 원두별 베스트 레시피 + "이 원두로 추출"
 - 홈 상단 "오늘 챙길 것"에 임박·지연 항목 모음. MCP 도구: list_pantry · save_pantry_item · remove_pantry_item · suggest_meals · log_cooked
 - 서버 저장 모드(`NEXT_PUBLIC_STORAGE=api`)에서는 `0003_more_kinds.sql`을 먼저 적용해야 새 종류가 저장됩니다. 로컬 모드는 바로 동작합니다.
+
+## 영수증 · 자동 차감 · 알림 · 조리 모드 · 전체 백업
+- 🧾 냉장고 화면 "영수증·장 본 사진으로 추가": 사진 → AI(Gemini 무료/Claude)가 식재료와 보관 일수를 추정 → 확인·수정 후 한꺼번에 추가
+- 🍽 "해먹었어요"/식단의 "먹음" 뒤에 쓴 재료를 냉장고에서 뺄지 제안(단위가 같아 계산 가능한 것은 자동 계산, 나머지는 수동 확인)
+- 👩‍🍳 레시피의 "조리 모드": 큰 글씨 단계별 화면, 화면 꺼짐 방지, 단계 속 시간("3분")으로 타이머
+- 🔔 아침 알림: `/api/notify` + `vercel.json` 크론(매일 07:00 KST). `TELEGRAM_BOT_TOKEN`+`TELEGRAM_CHAT_ID` 또는 `NOTIFY_WEBHOOK_URL`, 그리고 `CRON_SECRET` 필요. 홈의 "아침 알림"에서 테스트 전송
+- 💾 홈의 "백업 · 복원 (전체)": 모든 종류를 한 파일로 내보내기/가져오기(같은 항목은 덮어씀)
