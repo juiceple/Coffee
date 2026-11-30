@@ -13,13 +13,16 @@ export default function YoutubeImport({ onSaved }: { onSaved?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [needToken, setNeedToken] = useState(false);
+  const [token, setToken] = useState('');
 
   const run = async () => {
     if (!url.trim() || busy) return;
+    if (token.trim()) tokenStore.set(token.trim());
     setBusy(true); setErr(''); setSaved(null);
     try {
       const res = await fetch('/api/import-youtube', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenStore.get()}` }, body: JSON.stringify({ url: url.trim(), kind }) });
-      if (res.status === 401) { tokenStore.clear(); window.dispatchEvent(new Event(AUTH_EVENT)); throw new Error('다시 로그인해주세요'); }
+      if (res.status === 401) { tokenStore.clear(); window.dispatchEvent(new Event(AUTH_EVENT)); setNeedToken(true); throw new Error('HUB_TOKEN이 필요해요. 아래에 입력 후 다시 눌러주세요'); }
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? `요청 실패 (${res.status})`);
       if (j.kind === 'food') { const r = j.recipe as FoodRecipe; await saveFood(r); setSaved({ kind: 'food', title: r.title }); }
@@ -39,6 +42,7 @@ export default function YoutubeImport({ onSaved }: { onSaved?: () => void }) {
         ))}
         <button className="btn primary" style={{ flex: '0 0 auto' }} disabled={busy || !url.trim()} onClick={run}>{busy ? '분석 중… (최대 1분)' : '가져오기'}</button>
       </div>
+      {needToken && <input type="password" style={{ marginTop: 8 }} value={token} onChange={(e) => setToken(e.target.value)} placeholder="HUB_TOKEN" aria-label="HUB_TOKEN" />}
       {err && <p className="hint warn">{err}</p>}
       {saved && <p className="hint">✅ “{saved.title}” 저장 완료 → <Link href={saved.kind === 'food' ? '/food' : '/coffee'}>{saved.kind === 'food' ? '음식 레시피' : '커피'}에서 보기</Link></p>}
     </div>

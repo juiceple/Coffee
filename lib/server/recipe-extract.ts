@@ -46,19 +46,70 @@ const SYSTEM = `너는 유튜브 영상 자막에서 레시피를 정리하는 �
 
 const strArr = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean) : []);
 
-export async function extractRecipe(transcript: string, hint: 'auto' | 'food' | 'coffee', sourceUrl: string): Promise<{ ok: true; recipe: Extracted } | { ok: false; message: string }> {
+type Hint = 'auto' | 'food' | 'coffee';
+type Raw = { ok: true; input: Record<string, unknown> } | { ok: false; message: string };
+
+const hintLine = (hint: Hint) =>
+  hint === 'auto' ? '음식인지 커피 추출인지는 내용을 보고 판단해라.' : `이 영상은 ${hint === 'food' ? '음식' : '커피 추출'} 레시피로 간주해라 (kind=${hint}).`;
+
+/** Google AI Studio(Gemini) — 무료 등급 모델. GEMINI_MODEL 이 있으면 그것만, 없으면 아래 순서로 시도(한도/모델 오류 시 다음 모델). */
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+
+async function callGemini(transcript: string, hint: Hint): Promise<Raw> {
+  const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  if (!key) return { ok: false, message: 'GEMINI_API_KEY 환경변수가 설정되지 않았어요' };
+  const models = process.env.GEMINI_MODEL?.trim() ? [process.env.GEMINI_MODEL.trim()] : GEMINI_MODELS;
+  const shape = JSON.stringify(TOOL.input_schema.properties);
+  const prompt = `${hintLine(hint)}\n\n아래 JSON 스키마(properties)에 맞는 JSON 객체 하나만 출력해라. 레시피가 없으면 {"found": false}.\n${shape}\n\n[영상 자막]\n${transcript}`;
+  let last = '';
+  for (const model of models) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+        }),
+      });
+      if (!res.ok) { last = `${model}: ${res.status} ${(await res.text()).slice(0, 160)}`; continue; }
+      const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const text = j.candidates?.[0]?.content?.parts?.map((x) => x.text ?? '').join('') ?? '';
+      const parsed = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return { ok: true, input: parsed as Record<string, unknown> };
+      last = `${model}: 응답 형식 오류`;
+    } catch (e) { last = `${model}: ${e instanceof Error ? e.message : '오류'}`; }
+  }
+  return { ok: false, message: `Gemini 호출 실패 — ${last}` };
+}
+
+async function callClaude(transcript: string, hint: Hint): Promise<Raw> {
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return { ok: false, message: 'ANTHROPIC_API_KEY 환경변수가 설정되지 않았어요' };
-  const client = new Anthropic({ apiKey });
-  const hintLine = hint === 'auto' ? '음식인지 커피 추출인지는 내용을 보고 판단해라.' : `이 영상은 ${hint === 'food' ? '음식' : '커피 추출'} 레시피로 간주해라 (kind=${hint}).`;
-  const res = await client.messages.create({
-    model: MODEL, max_tokens: 4096, system: SYSTEM,
-    tools: [TOOL], tool_choice: { type: 'auto' },
-    messages: [{ role: 'user', content: `${hintLine}\n\n[영상 자막]\n${transcript}` }],
+  const res = await new Anthropic({ apiKey }).messages.create({
+    model: MODEL, max_tokens: 4096, system: SYSTEM, tools: [TOOL], tool_choice: { type: 'auto' },
+    messages: [{ role: 'user', content: `${hintLine(hint)}\n\n[영상 자막]\n${transcript}` }],
   });
   const block = res.content.find((b) => b.type === 'tool_use');
   if (!block || block.type !== 'tool_use') return { ok: false, message: 'AI가 레시피를 정리하지 못했어요. 다시 시도해주세요.' };
-  const i = block.input as Record<string, unknown>;
+  return { ok: true, input: block.input as Record<string, unknown> };
+}
+
+/** RECIPE_AI_PROVIDER=gemini|claude|auto(기본). auto 는 무료인 Gemini 를 먼저 쓰고, 실패하면 Claude 키가 있을 때 Claude 로 넘어간다. */
+export async function extractRecipe(transcript: string, hint: Hint, sourceUrl: string): Promise<{ ok: true; recipe: Extracted } | { ok: false; message: string }> {
+  const pref = (process.env.RECIPE_AI_PROVIDER ?? 'auto').toLowerCase();
+  const hasGemini = !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY), hasClaude = !!process.env.ANTHROPIC_API_KEY;
+  if (!hasGemini && !hasClaude) return { ok: false, message: 'GEMINI_API_KEY(무료) 또는 ANTHROPIC_API_KEY 환경변수를 설정해주세요' };
+  const order = pref === 'claude' ? [callClaude] : pref === 'gemini' ? [callGemini] : [callGemini, callClaude].filter((f) => (f === callGemini ? hasGemini : hasClaude));
+  let raw: Raw = { ok: false, message: '' };
+  const errors: string[] = [];
+  for (const f of order) {
+    try { raw = await f(transcript, hint); } catch (e) { raw = { ok: false, message: e instanceof Error ? e.message : 'AI 호출 오류' }; }
+    if (raw.ok) break;
+    errors.push(raw.message);
+  }
+  if (!raw.ok) return { ok: false, message: errors.join(' / ') };
+  const i = raw.input;
   if (i.found === false) return { ok: false, message: '이 영상에서 레시피를 찾지 못했어요' };
   const kind = hint !== 'auto' ? hint : i.kind === 'coffee' ? 'coffee' : 'food';
   const note = [String(i.memo ?? '').trim(), `출처: ${sourceUrl}`].filter(Boolean).join('\n');
