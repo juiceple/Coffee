@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { STORAGE_API, foodRepo, repo } from '@/lib/repo';
+import YoutubeImport from './YoutubeImport';
 
 const SECTIONS = [
   { href: '/coffee', icon: '☕', name: '커피', desc: '추출 타이머 · 레시피 · 시음 기록', key: 'brew' },
@@ -11,6 +12,10 @@ const SECTIONS = [
 export default function Hub() {
   const [n, setN] = useState<Record<string, number>>({});
   const [origin, setOrigin] = useState('');
+  const count = () => {
+    repo.list().then((l) => setN((p) => ({ ...p, brew: l.length }))).catch(() => {});
+    foodRepo.list().then((l) => setN((p) => ({ ...p, food: l.length }))).catch(() => {});
+  };
   useEffect(() => {
     setOrigin(location.origin);
     repo.list().then((l) => setN((p) => ({ ...p, brew: l.length }))).catch(() => {});
@@ -31,6 +36,8 @@ export default function Hub() {
             </Link>
           ))}
         </div>
+
+        <YoutubeImport onSaved={count} />
 
         <details className="card flat" style={{ marginTop: 16 }}>
           <summary>AI 연결하기 (MCP)</summary>

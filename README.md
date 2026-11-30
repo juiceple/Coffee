@@ -28,3 +28,6 @@ npm run dev     # http://localhost:3000
 
 > 보안: `SUPABASE_SERVICE_ROLE_KEY`는 서버에서만 쓰이며 브라우저로 나가지 않습니다. `HUB_TOKEN`이 없거나 16자 미만이면 모든 API/MCP 요청이 거부됩니다.
 > 주의: 사이트 UI는 토큰을 브라우저 localStorage에 저장하므로 개인 기기에서만 사용하세요.
+
+## 유튜브에서 레시피 가져오기
+홈의 “유튜브에서 레시피 가져오기”에 영상 링크를 넣으면 자막(Supadata) → AI(Claude) 정리 → 음식/커피 레시피로 자동 저장됩니다. 환경변수 `SUPADATA_API_KEY`, `ANTHROPIC_API_KEY`, `HUB_TOKEN`이 필요하고, 자막이 있는 영상만 지원합니다(AI 전사는 비용 때문에 하지 않음).
