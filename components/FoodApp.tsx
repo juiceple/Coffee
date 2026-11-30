@@ -2,11 +2,19 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { foodRepo, saveFood } from '@/lib/repo';
+import { baseServings, formatQty, scaleLine } from '@/lib/scale';
+import { mmss, timeLink } from '@/lib/youtube-id';
 import type { FoodRecipe } from '@/lib/types';
+import ShoppingList from './ShoppingList';
+import YoutubeImport from './YoutubeImport';
 
 type Draft = { id: string; title: string; category: string; servings: string; minutes: string; ingredients: string; steps: string; tags: string; memo: string; createdAt: string };
 const blank = (): Draft => ({ id: '', title: '', category: '', servings: '1인분', minutes: '', ingredients: '', steps: '', tags: '', memo: '', createdAt: '' });
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
+const extra = (r?: FoodRecipe) => (r ? { summary: r.summary, difficulty: r.difficulty, tips: r.tips, storage: r.storage, source: r.source, sourceTitle: r.sourceTitle, channel: r.channel, thumb: r.thumb } : {});
+const keepTimes = (r: FoodRecipe | undefined, n: number) => (r?.stepTimes && r.stepTimes.length === n ? { stepTimes: r.stepTimes } : {});
+const FACTORS = [0.5, 1, 2, 3];
+const scaledServings = (s: string, f: number) => (f === 1 ? s : s.replace(/\d+(?:\.\d+)?/, (m) => formatQty(Number(m) * f)));
 const toDraft = (r: FoodRecipe): Draft => ({ ...r, minutes: r.minutes == null ? '' : String(r.minutes), ingredients: r.ingredients.join('\n'), steps: r.steps.join('\n'), tags: r.tags.join(', ') });
 
 export default function FoodApp() {
@@ -16,6 +24,8 @@ export default function FoodApp() {
   const [edit, setEdit] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [shop, setShop] = useState(false);
+  const [factor, setFactor] = useState(1); // 펼친 레시피의 인분 배수 (화면 표시용)
 
   const refresh = () => foodRepo.list().then(setItems).catch(() => setErr('불러오지 못했어요'));
   useEffect(() => { refresh(); }, []);
@@ -36,6 +46,8 @@ export default function FoodApp() {
         id: edit.id || Date.now().toString(36), title: edit.title.trim(), category: edit.category.trim(), servings: edit.servings.trim(),
         minutes: edit.minutes.trim() && Number.isFinite(m) ? m : null, ingredients: lines(edit.ingredients), steps: lines(edit.steps),
         tags: edit.tags.split(/[,\n]/).map((t) => t.trim()).filter(Boolean), memo: edit.memo.trim(), createdAt: edit.createdAt || new Date().toISOString(),
+        ...extra(items.find((x) => x.id === edit.id)),
+        ...keepTimes(items.find((x) => x.id === edit.id), lines(edit.steps).length),
       });
       await refresh(); setEdit(null);
     } catch { setErr('저장하지 못했어요'); } finally { setBusy(false); }
@@ -67,20 +79,32 @@ export default function FoodApp() {
           <>
             <div className="row" style={{ marginBottom: 12 }}>
               <input style={{ flex: '1 1 160px' }} placeholder="이름·재료·태그 검색" aria-label="검색" value={q} onChange={(e) => setQ(e.target.value)} />
+              <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => setShop(true)}>🛒 장보기</button>
               <button className="btn primary" style={{ flex: '0 0 auto' }} onClick={() => setEdit(blank())}>＋ 새 레시피</button>
             </div>
+            {shop && <ShoppingList items={items} onClose={() => setShop(false)} />}
+            <YoutubeImport defaultKind="food" onSaved={refresh} />
             {!items.length && <div className="empty card"><b>🍳</b>아직 저장한 레시피가 없어요.<br />직접 추가하거나 AI에게 저장을 부탁해보세요.</div>}
             {!!items.length && !list.length && <div className="empty">검색 결과가 없어요.</div>}
             {list.map((r) => (
-              <div key={r.id} className="card item" onClick={() => setOpen(open === r.id ? null : r.id)}>
+              <div key={r.id} className="card item" onClick={() => { setOpen(open === r.id ? null : r.id); setFactor(1); }}>
+                {r.thumb && <img src={r.thumb} alt="" loading="lazy" style={{ float: 'right', width: 96, height: 54, objectFit: 'cover', borderRadius: 6, marginLeft: 8 }} />}
                 <h3>{r.title}</h3>
-                <div className="mute">{[r.category, r.servings, r.minutes ? `${r.minutes}분` : ''].filter(Boolean).join(' · ') || ' '}</div>
+                <div className="mute">{[r.category, r.servings, r.minutes ? `${r.minutes}분` : '', r.difficulty].filter(Boolean).join(' · ') || ' '}</div>
+                {r.summary && <p style={{ margin: '6px 0 0' }}>{r.summary}</p>}
                 {!!r.tags.length && <div style={{ marginTop: 6 }}>{r.tags.map((t) => <span key={t} className="chip" style={{ cursor: 'default', minHeight: 28, padding: '2px 10px', fontSize: 13 }}>{t}</span>)}</div>}
                 {open === r.id && (
                   <div onClick={(e) => e.stopPropagation()}>
-                    {!!r.ingredients.length && <><h2 style={{ marginTop: 12 }}>재료</h2><ul className="strat">{r.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
-                    {!!r.steps.length && <><h2>순서</h2><ol className="strat">{r.steps.map((x, i) => <li key={i}>{x}</li>)}</ol></>}
+                    <div className="row" style={{ marginTop: 12, alignItems: 'center' }}>
+                      <span className="mute">인분 조절{baseServings(r.servings) ? ` (${scaledServings(r.servings, factor)})` : ''}</span>
+                      {FACTORS.map((f) => <button key={f} className={`chip${factor === f ? ' on' : ''}`} style={{ minHeight: 28, padding: '2px 10px', fontSize: 13 }} onClick={() => setFactor(f)}>×{f}</button>)}
+                    </div>
+                    {!!r.ingredients.length && <><h2 style={{ marginTop: 12 }}>재료</h2><ul className="strat">{r.ingredients.map((x, i) => <li key={i}>{scaleLine(x, factor)}</li>)}</ul></>}
+                    {!!r.steps.length && <><h2>순서</h2><ol className="strat">{r.steps.map((x, i) => <li key={i}>{x}{r.source && r.stepTimes?.[i] ? <> <a href={timeLink(r.source, r.stepTimes[i])} target="_blank" rel="noreferrer" className="mute">▶ {mmss(r.stepTimes[i])}</a></> : null}</li>)}</ol></>}
+                    {r.storage && <p className="mute"><b>보관</b> {r.storage}</p>}
+                    {!!r.tips?.length && <><h2>팁</h2><ul className="strat">{r.tips.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
                     {r.memo && <p>{r.memo}</p>}
+                    {r.source && <p className="mute">출처 <a href={r.source} target="_blank" rel="noreferrer">{r.sourceTitle || r.source}</a>{r.channel ? ` · ${r.channel}` : ''}</p>}
                     <div className="row">
                       <button className="btn sm primary" onClick={() => setEdit(toDraft(r))}>수정</button>
                       <button className="btn sm danger" onClick={async () => { if (confirm('이 레시피를 삭제할까요?')) { await foodRepo.remove(r.id); await refresh(); } }}>삭제</button>

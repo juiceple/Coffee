@@ -15,11 +15,19 @@ export type Recipe = {
 export type Brew = Recipe & {
   id: string; date: string; drawdown: number | null; tds: number | null;
   taste: Taste; overall: number; tags: string[]; memo: string;
+  /** 유튜브 가져오기 등으로 채워지는 상세 정보 (모두 선택) */
+  summary?: string; origin?: string; process?: string; grinder?: string; tips?: string[]; source?: string;
+  sourceTitle?: string; channel?: string; thumb?: string;
 };
 
 /** 음식 레시피 (허브의 '음식' 탭 + AI가 저장/조회) */
 export type FoodRecipe = {
   id: string; title: string; category: string; servings: string; minutes: number | null;
   ingredients: string[]; steps: string[]; tags: string[]; memo: string; createdAt: string;
+  /** 상세 정보 (모두 선택) */
+  summary?: string; difficulty?: string; tips?: string[]; storage?: string; source?: string;
+  sourceTitle?: string; channel?: string; thumb?: string;
+  /** steps[i] 가 영상의 몇 초에서 시작하는지 (0 = 모름) */
+  stepTimes?: number[];
 };
 export type ItemKind = 'brew' | 'food';

@@ -80,6 +80,7 @@ export default function BrewApp() {
             brews={brews}
             onNew={() => { setTab('brew'); setPhase('recipe'); }}
             onReuse={(b) => { setForm({ ...b, dose: String(b.dose), water: String(b.water), temp: String(b.temp), steps: b.steps.map((s) => ({ ...s })), edited: true }); setSession((n) => n + 1); setPhase('recipe'); setTab('brew'); }}
+            onRefresh={() => { refresh(); }}
             onDelete={async (id) => { await repo.remove(id); await refresh(); }}
             onImport={async (inc) => {
               const have = new Set(brews.map((b) => b.id));
