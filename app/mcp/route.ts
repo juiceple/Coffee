@@ -1,8 +1,11 @@
 import { isAuthorized } from '@/lib/server/auth';
 import { deleteItem, errMsg, getItem, listItems, upsertItems, type Row } from '@/lib/server/items';
+import { importVideo } from '@/lib/server/import';
+import { extractVideoId } from '@/lib/youtube-id';
 import { normalizeBrew, normalizeFood, titleOf } from '@/lib/server/normalize';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 120; // import_youtube_recipe 가 자막+AI 호출로 오래 걸릴 수 있음
 
 /**
  * 최소 MCP 서버 (Streamable HTTP, stateless, JSON 응답).
@@ -52,6 +55,11 @@ const TOOLS = [
     },
   },
   {
+    name: 'import_youtube_recipe',
+    description: '유튜브 영상 링크에서 자막을 읽어 음식/커피 레시피를 자세히 정리해 바로 저장한다. 이미 같은 영상으로 저장된 레시피가 있으면 새로 만들지 않고 그걸 알려준다. 자막이 있는 영상만 가능.',
+    inputSchema: { type: 'object', properties: { url: { type: 'string', description: '유튜브 영상 링크' }, kind: { type: 'string', enum: ['auto', 'food', 'coffee'], description: '기본 auto(내용 보고 판별)' } }, required: ['url'] },
+  },
+  {
     name: 'delete_recipe',
     description: 'id로 레시피를 삭제한다. 되돌릴 수 없으니 사용자가 명확히 요청했을 때만 호출한다.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
@@ -93,6 +101,17 @@ async function callTool(name: string, a: Json) {
       const d = normalizeBrew({ ...(prev?.data ?? {}), ...a });
       await upsertItems('brew', [{ id: d.id, title: titleOf('brew', d), data: d }]);
       return text({ saved: true, id: d.id, title: titleOf('brew', d) });
+    }
+    case 'import_youtube_recipe': {
+      const url = String(a.url ?? '').trim(), vid = extractVideoId(url);
+      if (!vid) return text('유튜브 영상 링크 형식이 아니에요.', true);
+      const dup = (await listItems()).find((r) => extractVideoId(String((r.data as Json).source ?? '')) === vid);
+      if (dup) return text({ saved: false, duplicate: true, id: dup.id, kind: label(dup.kind), title: dup.title, note: '이미 저장된 영상이에요' });
+      const r = await importVideo(url, a.kind === 'food' || a.kind === 'coffee' ? a.kind : 'auto');
+      if (!r.ok) return text(r.message, true);
+      const kind = r.kind === 'food' ? 'food' : 'brew';
+      await upsertItems(kind, [{ id: r.recipe.id, title: titleOf(kind, r.recipe), data: r.recipe }]);
+      return text({ saved: true, id: r.recipe.id, kind: r.kind, title: titleOf(kind, r.recipe) });
     }
     case 'delete_recipe': {
       const id = String(a.id ?? '');

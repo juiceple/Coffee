@@ -31,3 +31,5 @@ npm run dev     # http://localhost:3000
 
 ## 유튜브에서 레시피 가져오기
 홈의 “유튜브에서 레시피 가져오기”에 영상 링크를 넣으면 자막(Supadata) → AI(Claude) 정리 → 음식/커피 레시피로 자동 저장됩니다. 환경변수 `SUPADATA_API_KEY`, `HUB_TOKEN`, 그리고 AI 키 `GEMINI_API_KEY`(Google AI Studio 무료 키) 또는 `ANTHROPIC_API_KEY`가 필요합니다. 둘 다 있으면 무료인 Gemini를 먼저 쓰고 실패 시 Claude로 넘어가며(`RECIPE_AI_PROVIDER`로 고정 가능, 모델은 `GEMINI_MODEL`), 또, 자막이 있는 영상만 지원합니다(AI 전사는 비용 때문에 하지 않음).
+
+상세: 링크 여러 개/재생목록/채널 일괄 가져오기, 이미 저장한 영상 자동 건너뛰기, 영상 1개일 때 저장 전 미리보기·수정, 썸네일·제목·채널 저장, 음식 단계별 영상 시점 링크, 인분(배수) 조절, 🛒 장보기 목록, 커피 원두량 환산과 ⏱ 타이머 시작, MCP `import_youtube_recipe` 도구(링크만 주면 AI가 저장).

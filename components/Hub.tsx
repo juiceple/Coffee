@@ -47,7 +47,7 @@ export default function Hub() {
             <label>MCP 주소</label><input readOnly value={mcp} onFocus={(e) => e.currentTarget.select()} />
             <p className="mute" style={{ marginTop: 8 }}>인증: <code>Authorization: Bearer &lt;HUB_TOKEN&gt;</code> 헤더 (헤더를 못 넣는 클라이언트는 주소 뒤에 <code>?key=토큰</code>).</p>
             <pre className="code">{`claude mcp add --transport http jachwi ${mcp} \\\n  --header "Authorization: Bearer <HUB_TOKEN>"`}</pre>
-            <p className="mute">제공 도구: search_recipes · get_recipe · save_food_recipe · save_coffee_recipe · delete_recipe</p>
+            <p className="mute">제공 도구: search_recipes · get_recipe · save_food_recipe · save_coffee_recipe · import_youtube_recipe · delete_recipe</p>
           </div>
         </details>
       </main>
