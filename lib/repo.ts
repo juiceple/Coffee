@@ -63,3 +63,11 @@ export const draft = {
   load<T>(): T | null { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; } },
   save(v: unknown) { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(v)); } catch {} },
 };
+
+/** 새 종류(재고·식단·지출 등)용 범용 저장소. local 은 종류별 localStorage 키를 쓴다. */
+export function kindRepo<T extends { id: string }>(kind: ItemKind): Repo<T> { return make<T>(kind, `hub.${kind}.v1`); }
+/** 저장 = upsert (api 는 서버가 upsert, local 은 같은 id 를 지우고 다시 넣는다). */
+export async function upsert<T extends { id: string }>(r: Repo<T>, x: T) {
+  if (!STORAGE_API) await r.remove(x.id);
+  return r.add(x);
+}

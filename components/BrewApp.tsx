@@ -5,6 +5,7 @@ import BrewTab, { type Form } from './BrewTab';
 import TasteTab from './TasteTab';
 import HistoryTab from './HistoryTab';
 import GuideTab from './GuideTab';
+import BeansTab from './BeansTab';
 import { templateSteps } from '@/lib/brew';
 import { draft, repo } from '@/lib/repo';
 import type { Brew } from '@/lib/types';
@@ -15,6 +16,7 @@ const Icon = ({ d }: { d: string }) => (
 const TABS = [
   ['brew', '추출', 'M4 8h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM17 9h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2M12 3v2'],
   ['hist', '기록', 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'],
+  ['bean', '원두', 'M12 3c4 3 6 6 6 9a6 6 0 0 1-12 0c0-3 2-6 6-9zM12 8v8'],
   ['guide', '가이드', 'M12 3a6 6 0 0 0-3 11.2V17h6v-2.8A6 6 0 0 0 12 3zM10 21h4'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -88,6 +90,11 @@ export default function BrewApp() {
               await repo.addMany(add); await refresh(); return add.length;
             }}
           />
+        </section>
+        <section className="view" hidden={tab !== 'bean'}>
+          <BeansTab brews={brews}
+            onReuse={(b) => { setForm({ ...b, dose: String(b.dose), water: String(b.water), temp: String(b.temp), steps: b.steps.map((s) => ({ ...s })), edited: true }); setSession((n) => n + 1); setPhase('recipe'); setTab('brew'); }}
+            onUse={(bean) => { setForm((f) => ({ ...f, bean: bean.name, roastDate: bean.roastDate, edited: true })); setSession((n) => n + 1); setPhase('recipe'); setTab('brew'); }} />
         </section>
         <section className="view" hidden={tab !== 'guide'}><GuideTab /></section>
       </main>

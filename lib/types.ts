@@ -30,4 +30,19 @@ export type FoodRecipe = {
   /** steps[i] 가 영상의 몇 초에서 시작하는지 (0 = 모름) */
   stepTimes?: number[];
 };
-export type ItemKind = 'brew' | 'food';
+export type ItemKind = 'brew' | 'food' | 'pantry' | 'bean' | 'plan' | 'cooklog' | 'expense' | 'chore' | 'gear';
+
+/** 냉장고 재고 */
+export type PantryItem = { id: string; name: string; qty: string; expiry: string; location: string; note: string; addedAt: string };
+/** 원두 재고 */
+export type Bean = { id: string; name: string; roaster: string; roastDate: string; boughtDate: string; grams: number; remaining: number; price: number; note: string };
+/** 식단 한 칸 (날짜 + 끼니 + 레시피) */
+export type PlanEntry = { id: string; date: string; slot: string; recipeId: string; recipeTitle: string; note: string };
+/** 요리 기록 */
+export type CookLog = { id: string; date: string; recipeId: string; title: string; rating: number; memo: string; planId?: string };
+/** 고정지출/구독. cycle: monthly(매월 day일) | yearly(매년 date) | once */
+export type Expense = { id: string; name: string; amount: number; cycle: string; day: number; date: string; category: string; note: string };
+/** 집안일: 마지막으로 한 날 + 주기(일) */
+export type Chore = { id: string; name: string; everyDays: number; lastDone: string; note: string };
+/** 물건·소모품: 구매일, 보증 만료, 소모품 교체 주기 */
+export type Gear = { id: string; name: string; purchased: string; warranty: string; replaceEveryDays: number; lastReplaced: string; location: string; note: string };
