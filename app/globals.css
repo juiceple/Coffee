@@ -3,7 +3,7 @@
   --accent:#8a4b24;--accent-ink:#fff;--accent-soft:#f1e1d2;--chip:#efe5d8;
   --good:#3d7a4a;--warn:#b5651d;--bad:#a8332b;--chart:#8a4b24;--chart2:#d9b48f;
   --shadow:0 1px 2px rgba(43,32,24,.06),0 4px 14px rgba(43,32,24,.05);
-  --r:16px;
+  --r:16px;--maxw:640px;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
@@ -16,7 +16,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
-main{max-width:640px;margin:0 auto;padding:12px 16px}
+main{max-width:var(--maxw);margin:0 auto;padding:12px 16px}
 h1{font-size:18px;margin:0;letter-spacing:-.2px}
 h2{font-size:15px;margin:0 0 12px;font-weight:700}
 h3{margin:0}
@@ -25,9 +25,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* shell */
 .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top-in{max-width:640px;margin:0 auto;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top-in{max-width:var(--maxw);margin:0 auto;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .top small{color:var(--mute);font-size:12px}
-.flow{display:flex;align-items:center;gap:6px;max-width:640px;margin:0 auto;padding:0 16px 10px}
+.flow{display:flex;align-items:center;gap:6px;max-width:var(--maxw);margin:0 auto;padding:0 16px 10px}
 .flow button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:0;border-radius:99px;padding:7px 6px;min-height:36px;color:var(--mute);cursor:pointer;font-size:13px;font-weight:600}
 .flow button i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--chip);font-size:11px}
 .flow button.on{background:var(--accent-soft);color:var(--accent)}
@@ -38,7 +38,7 @@ nav.tabs button{flex:1;max-width:200px;background:none;border:0;color:var(--mute
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--accent);font-weight:700}
 .cta{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:25;padding:10px 16px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
-.cta-in{max-width:640px;margin:0 auto;display:flex;gap:8px}
+.cta-in{max-width:var(--maxw);margin:0 auto;display:flex;gap:8px}
 .cta .btn{flex:1}
 .cta .btn.ghost{flex:0 0 auto}
 
@@ -173,3 +173,42 @@ td,th{border-bottom:1px solid var(--line);padding:8px 4px;text-align:left;vertic
 .hub-ic{font-size:32px;line-height:1}
 .code{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;overflow-x:auto;white-space:pre}
 code{font-size:12px;background:var(--chip);padding:1px 5px;border-radius:6px}
+
+/* 반응형 */
+.hub-card{min-width:0}
+.card,.num,.rec-g div{min-width:0}
+@media(max-width:360px){
+  .hub-grid,.grid{grid-template-columns:1fr}
+  .flow button{font-size:12px}
+  .step{grid-template-columns:1fr 1fr;}
+  .step>:first-child{grid-column:1/-1}
+}
+@media(min-width:768px){
+  :root{--maxw:860px}
+  body{font-size:17px}
+  main{padding:20px 24px}
+  .top-in{padding:12px 24px}.flow{padding:0 24px 12px}
+  h1{font-size:20px}h2{font-size:16px}
+  .card{padding:22px;margin-bottom:16px}
+  .grid{gap:16px}
+  .hub-grid{gap:16px}.hub-card{min-height:190px}
+  .cta{padding:12px 24px}
+  .card.fit{height:calc(100dvh - 270px);min-height:420px;padding:18px;gap:10px}
+  .timer{font-size:88px}.tnow .timer{font-size:60px}
+  .tnow .now .big{font-size:20px}.tnow .now .sub{font-size:14px}
+  .strip li{font-size:12px}.strip li b{font-size:13px}
+  nav.tabs button{max-width:240px}
+  .rec-g{grid-template-columns:repeat(4,1fr)}
+  .btn:hover,.chip:hover{filter:brightness(.97)}
+}
+@media(min-width:1100px){
+  :root{--maxw:1040px}
+  main{padding:24px 32px}.top-in,.flow{padding-left:32px;padding-right:32px}
+  .cta{padding-left:32px;padding-right:32px}
+  .hub-grid{grid-template-columns:repeat(3,1fr)}
+  .card.fit{height:calc(100dvh - 290px)}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .card.fit{height:auto;min-height:340px}
+  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+}
