@@ -91,23 +91,26 @@ export default function FoodApp() {
           </div>
         ) : (
           <>
-            <div className="row" style={{ marginBottom: 12 }}>
-              <input style={{ flex: '1 1 160px' }} placeholder="이름·재료·태그 검색" aria-label="검색" value={q} onChange={(e) => setQ(e.target.value)} />
-              <button className="btn" style={{ flex: '0 0 auto' }} onClick={() => setShop(true)}>🛒 장보기</button>
-              <button className="btn primary" style={{ flex: '0 0 auto' }} onClick={() => setEdit(blank())}>＋ 새 레시피</button>
+            <div className="search">
+              <svg viewBox="0 0 24 24" aria-hidden><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+              <input type="search" placeholder="이름·재료·태그 검색" aria-label="검색" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <div className="toolbar">
+              <button className="btn sm" onClick={() => setShop(true)}>🛒 장보기</button>
+              <button className="btn sm primary push" onClick={() => setEdit(blank())}>＋ 새 레시피</button>
             </div>
             {shop && <ShoppingList items={items} pantry={pantry} onClose={() => setShop(false)} />}
             <YoutubeImport defaultKind="food" onSaved={refresh} />
-            {!items.length && <div className="empty card"><b>🍳</b>아직 저장한 레시피가 없어요.<br />직접 추가하거나 AI에게 저장을 부탁해보세요.</div>}
+            {!items.length && <div className="empty card"><span className="empty-ic" aria-hidden>🍳</span><p>아직 저장한 레시피가 없어요.<br />직접 추가하거나 AI에게 저장을 부탁해보세요.</p></div>}
             {!!items.length && !list.length && <div className="empty">검색 결과가 없어요.</div>}
             {list.map((r) => (
               <div key={r.id} className="card item" onClick={() => { setOpen(open === r.id ? null : r.id); setFactor(1); }}>
-                {r.thumb && <img src={r.thumb} alt="" loading="lazy" style={{ float: 'right', width: 96, height: 54, objectFit: 'cover', borderRadius: 6, marginLeft: 8 }} />}
+                {r.thumb && <img src={r.thumb} alt="" loading="lazy" className="thumb" />}
                 <h3>{r.title}</h3>
                 <div className="mute">{[r.category, r.servings, r.minutes ? `${r.minutes}분` : '', r.difficulty].filter(Boolean).join(' · ') || ' '}</div>
                 {r.summary && <p style={{ margin: '6px 0 0' }}>{r.summary}</p>}
                 {(() => { const l = logs.items.filter((x) => x.recipeId === r.id).sort((a, b) => b.date.localeCompare(a.date)); return l.length ? <div className="mute" style={{ marginTop: 4 }}>🍽 {l.length}회 · 최근 {l[0].date.slice(5)} · 평균 ★{(l.reduce((a, x) => a + x.rating, 0) / l.length).toFixed(1)}{l[0].memo ? ` · “${l[0].memo}”` : ''}</div> : null; })()}
-                {!!r.tags.length && <div style={{ marginTop: 6 }}>{r.tags.map((t) => <span key={t} className="chip" style={{ cursor: 'default', minHeight: 28, padding: '2px 10px', fontSize: 13 }}>{t}</span>)}</div>}
+                {!!r.tags.length && <div className="chips" style={{ marginTop: 8, gap: 6 }}>{r.tags.map((t) => <span key={t} className="badge soft">#{t}</span>)}</div>}
                 {open === r.id && (
                   <div onClick={(e) => e.stopPropagation()}>
                     <div className="row" style={{ marginTop: 12, alignItems: 'center' }}>
