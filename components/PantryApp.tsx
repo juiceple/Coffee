@@ -6,7 +6,7 @@ import { foodRepo } from '@/lib/repo';
 import { newId, useCollection } from '@/lib/useCollection';
 import type { FoodRecipe, PantryItem } from '@/lib/types';
 import { useEffect } from 'react';
-import Page, { Chip } from './Page';
+import Page, { Badge, Chip, Empty } from './Page';
 import ReceiptImport from './ReceiptImport';
 
 const LOCS = ['냉장', '냉동', '실온'];
@@ -71,18 +71,18 @@ export default function PantryApp() {
             <div className="row" style={{ marginTop: 8 }}><button className="btn primary" disabled={!bulk.trim()} onClick={addBulk}>추가</button><button className="btn" onClick={() => setEdit(blank())}>상세 입력</button></div>
           </div>
 
-          <div className="row" style={{ margin: '12px 0' }}>{['전체', ...LOCS].map((l) => <Chip key={l} on={loc === l} onClick={() => setLoc(l)}>{l}</Chip>)}</div>
-          {loaded && !sorted.length && <div className="empty card"><b>🧊</b>재료가 없어요.</div>}
+          <div className="chips" style={{ margin: '4px 0 14px' }}>{['전체', ...LOCS].map((l) => <Chip key={l} on={loc === l} onClick={() => setLoc(l)}>{l}</Chip>)}</div>
+          {loaded && !sorted.length && <Empty icon="🧊">재료가 없어요.</Empty>}
           {sorted.map((i) => {
             const d = dday(i.expiry);
+            const tn = d != null && d < 0 ? 'hot' : d != null && d <= 3 ? 'hot' : d != null && d <= 7 ? 'warn' : undefined;
             return (
-              <div key={i.id} className="card item" style={{ borderLeft: d != null && d <= 3 ? '4px solid #d9534f' : undefined }}>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h3>{i.name}{i.qty ? <span className="mute"> · {i.qty}</span> : null}</h3>
-                  <span className="mute">{i.location}{d != null ? ` · ${ddayText(d)}` : ''}{d != null && d < 0 ? ' 지남' : ''}</span>
+              <div key={i.id} className="card item" data-tone={tn}>
+                <div className="li-head">
+                  <div><h3>{i.name}</h3><div className="li-sub">{[i.qty, i.location].filter(Boolean).join(' · ')}{i.note ? ` · ${i.note}` : ''}</div></div>
+                  {d != null && <Badge tone={tn}>{d < 0 ? `${-d}일 지남` : ddayText(d)}</Badge>}
                 </div>
-                {i.note && <div className="mute">{i.note}</div>}
-                <div className="row" style={{ marginTop: 6 }}>
+                <div className="li-actions">
                   <button className="btn sm" onClick={() => setEdit(i)}>수정</button>
                   <button className="btn sm danger" onClick={() => remove(i.id)}>다 먹음/버림</button>
                 </div>
@@ -97,10 +97,10 @@ export default function PantryApp() {
 
 function Row({ s }: { s: ReturnType<typeof suggestMeals>[number] }) {
   return (
-    <div style={{ padding: '6px 0' }}>
-      <b>{s.recipe.title}</b> <span className="mute">{s.have.length}/{s.total} 보유</span>
-      {!!s.expiring.length && <span className="chip" style={{ cursor: 'default', minHeight: 24, padding: '0 8px', fontSize: 12, marginLeft: 6 }}>⏰ {s.expiring.join(', ')} 임박</span>}
-      {!!s.missing.length && <div className="mute">부족: {s.missing.join(', ')}</div>}
+    <div className="sug">
+      <div className="li-head"><b>{s.recipe.title}</b><Badge tone={s.missing.length ? 'soft' : 'ok'}>{s.have.length}/{s.total} 보유</Badge></div>
+      {!!s.expiring.length && <div className="li-sub">⏰ {s.expiring.join(', ')} 임박</div>}
+      {!!s.missing.length && <div className="li-sub">부족: {s.missing.join(', ')}</div>}
     </div>
   );
 }

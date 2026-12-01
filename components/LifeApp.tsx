@@ -4,22 +4,19 @@ import { dday, ddayText, daysBetween, label, today } from '@/lib/dates';
 import { newId, useCollection } from '@/lib/useCollection';
 import { choreDue, gearReplaceDue, nextDue } from '@/lib/life';
 import type { Chore, Expense, Gear } from '@/lib/types';
-import Page, { Chip } from './Page';
+import Page, { Badge, Chip, Empty, Seg } from './Page';
 
 type Tab = 'expense' | 'chore' | 'gear';
 const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 
-const tone = (d: number | null, soon = 3) => (d != null && d < 0 ? '4px solid #d9534f' : d != null && d <= soon ? '4px solid #f0ad4e' : undefined);
+const tone = (d: number | null, soon = 3): 'hot' | 'warn' | undefined => (d != null && d < 0 ? 'hot' : d != null && d <= soon ? 'warn' : undefined);
 
 export default function LifeApp() {
   const [tab, setTab] = useState<Tab>('expense');
   return (
     <Page title="🏠 생활">
-      <div className="row" style={{ marginBottom: 12 }}>
-        <Chip on={tab === 'expense'} onClick={() => setTab('expense')}>💳 고정지출</Chip>
-        <Chip on={tab === 'chore'} onClick={() => setTab('chore')}>🧹 집안일</Chip>
-        <Chip on={tab === 'gear'} onClick={() => setTab('gear')}>📦 물건·소모품</Chip>
-      </div>
+      <Seg<Tab> label="생활 메뉴" value={tab} onChange={setTab} options={[['expense', '💳 고정지출'], ['chore', '🧹 집안일'], ['gear', '📦 물건·소모품']]} />
+      <div className="sp" />
       {tab === 'expense' && <Expenses />}
       {tab === 'chore' && <Chores />}
       {tab === 'gear' && <Gears />}
@@ -54,15 +51,14 @@ function Expenses() {
         </div>
       ) : (
         <>
-          <div className="card"><div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><div><div className="mute">월 고정지출 (연 결제는 12로 나눔)</div><h2 style={{ margin: 0 }}>{won(monthly)}</h2></div><button className="btn primary" onClick={() => setE(blank())}>＋ 추가</button></div></div>
-          {loaded && !items.length && <div className="empty card"><b>💳</b>월세·관리비·구독료를 등록해 보세요.</div>}
+          <div className="card stat"><div><div className="mute">월 고정지출 · 연 결제는 12로 나눔</div><div className="big-n">{won(monthly)}</div></div><button className="btn primary" onClick={() => setE(blank())}>＋ 추가</button></div>
+          {loaded && !items.length && <Empty icon="💳">월세·관리비·구독료를 등록해 보세요.</Empty>}
           {sorted.map((x) => {
             const nd = nextDue(x), d = nd ? daysBetween(today(), nd) : null;
             return (
-              <div key={x.id} className="card item" style={{ borderLeft: tone(d, 3) }}>
-                <div className="row" style={{ justifyContent: 'space-between' }}><h3>{x.name}</h3><b>{won(x.amount)}</b></div>
-                <div className="mute">{[x.category, x.cycle === 'monthly' ? `매월 ${x.day}일` : x.cycle === 'yearly' ? '매년' : '1회', nd ? `다음 ${label(nd)} ${ddayText(d)}` : '종료'].filter(Boolean).join(' · ')}</div>
-                <div className="row" style={{ marginTop: 6 }}><button className="btn sm" onClick={() => setE(x)}>수정</button><button className="btn sm danger" onClick={() => confirm('삭제할까요?') && remove(x.id)}>삭제</button></div>
+              <div key={x.id} className="card item" data-tone={tone(d, 3)}>
+                <div className="li-head"><div><h3>{x.name}</h3><div className="li-sub">{[x.category, x.cycle === 'monthly' ? `매월 ${x.day}일` : x.cycle === 'yearly' ? '매년' : '1회', nd ? `다음 ${label(nd)}` : '종료'].filter(Boolean).join(' · ')}</div></div><div className="amt"><b>{won(x.amount)}</b>{nd && <Badge tone={tone(d, 3)}>{ddayText(d)}</Badge>}</div></div>
+                <div className="li-actions"><button className="btn sm" onClick={() => setE(x)}>수정</button><button className="btn sm danger" onClick={() => confirm('삭제할까요?') && remove(x.id)}>삭제</button></div>
               </div>
             );
           })}
@@ -86,16 +82,16 @@ function Chores() {
         <div className="row" style={{ marginTop: 8 }}>{[['3', '3일'], ['7', '매주'], ['14', '2주'], ['30', '매월'], ['90', '분기']].map(([v, l]) => <Chip key={v} on={every === v} onClick={() => setEvery(v)}>{l}</Chip>)}</div>
         <div className="row" style={{ marginTop: 8 }}><button className="btn primary" disabled={!name.trim()} onClick={async () => { if (await save({ id: newId(), name: name.trim(), everyDays: Number(every) || 7, lastDone: '', note: '' })) setName(''); }}>추가</button></div>
       </div>
-      {loaded && !items.length && <div className="empty card"><b>🧹</b>주기가 있는 집안일을 등록하면 할 때를 알려줘요.</div>}
+      {loaded && !items.length && <Empty icon="🧹">주기가 있는 집안일을 등록하면 할 때를 알려줘요.</Empty>}
       {sorted.map((c) => {
         const d = dday(choreDue(c));
         return (
-          <div key={c.id} className="card item" style={{ borderLeft: tone(d, 0) }}>
-            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3>{c.name}</h3><b>{d != null && d < 0 ? `${-d}일 밀림` : d === 0 ? '오늘!' : `${d}일 후`}</b>
+          <div key={c.id} className="card item" data-tone={tone(d, 0)}>
+            <div className="li-head">
+              <div><h3>{c.name}</h3><div className="li-sub">{c.everyDays}일마다 · {c.lastDone ? `마지막 ${label(c.lastDone)}` : '아직 안 함'}</div></div>
+              <Badge tone={tone(d, 0) ?? 'soft'}>{d != null && d < 0 ? `${-d}일 밀림` : d === 0 ? '오늘!' : `${d}일 후`}</Badge>
             </div>
-            <div className="mute">{c.everyDays}일마다 · {c.lastDone ? `마지막 ${label(c.lastDone)}` : '아직 안 함'}</div>
-            <div className="row" style={{ marginTop: 6 }}><button className="btn sm primary" onClick={() => save({ ...c, lastDone: today() })}>✓ 했어요</button><button className="btn sm danger" onClick={() => confirm('삭제할까요?') && remove(c.id)}>삭제</button></div>
+            <div className="li-actions"><button className="btn sm primary" onClick={() => save({ ...c, lastDone: today() })}>✓ 했어요</button><button className="btn sm danger" onClick={() => confirm('삭제할까요?') && remove(c.id)}>삭제</button></div>
           </div>
         );
       })}
@@ -128,15 +124,15 @@ function Gears() {
         </div>
       ) : (
         <>
-          <div className="row" style={{ marginBottom: 12 }}><button className="btn primary" onClick={() => setG(blank())}>＋ 추가</button></div>
-          {loaded && !items.length && <div className="empty card"><b>📦</b>보증서·소모품 교체 시기를 기록해 두세요.</div>}
+          <div className="toolbar"><button className="btn primary push" onClick={() => setG(blank())}>＋ 추가</button></div>
+          {loaded && !items.length && <Empty icon="📦">보증서·소모품 교체 시기를 기록해 두세요.</Empty>}
           {sorted.map((x) => {
             const w = dday(x.warranty), rd = gearReplaceDue(x), r = rd ? dday(rd) : null;
             return (
-              <div key={x.id} className="card item" style={{ borderLeft: tone(Math.min(w ?? 9999, r ?? 9999), 14) }}>
+              <div key={x.id} className="card item" data-tone={tone(Math.min(w ?? 9999, r ?? 9999), 14)}>
                 <h3>{x.name}</h3>
-                <div className="mute">{[x.purchased && `구매 ${x.purchased}`, w != null && `보증 ${w < 0 ? '만료' : ddayText(w)}`, r != null && `교체 ${r < 0 ? `${-r}일 지남` : ddayText(r)}`, x.location].filter(Boolean).join(' · ')}</div>
-                <div className="row" style={{ marginTop: 6 }}>
+                <div className="li-sub">{[x.purchased && `구매 ${x.purchased}`, w != null && `보증 ${w < 0 ? '만료' : ddayText(w)}`, r != null && `교체 ${r < 0 ? `${-r}일 지남` : ddayText(r)}`, x.location].filter(Boolean).join(' · ')}</div>
+                <div className="li-actions">
                   {rd && <button className="btn sm primary" onClick={() => save({ ...x, lastReplaced: today() })}>🔄 교체했어요</button>}
                   <button className="btn sm" onClick={() => setG(x)}>수정</button><button className="btn sm danger" onClick={() => confirm('삭제할까요?') && remove(x.id)}>삭제</button>
                 </div>
